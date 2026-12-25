@@ -34,7 +34,7 @@
 </p>
 
 > [!NOTE]
-> **What to expect.** In our Thai test session on Claude Opus, cost fell 26% and the finished code passed the same checks. It pays off over a conversation: for a single short prompt, the skill's own rules can cost more than they save. [All results and limits](#results)
+> **What to expect.** In our two Thai test sessions on Claude Opus, cost fell 13% and 26%, and the finished code passed the same checks. It pays off over a conversation: for a single short prompt, the skill's own rules can cost more than they save. [All results and limits](#results)
 
 ---
 
@@ -107,25 +107,42 @@ The table that repeated the request is gone. The two warnings, about phone numbe
 
 ## Results
 
-One Thai coding session in Claude Code, run five times with OpenNative and five times without: seven prompts, with questions, two bug fixes, a validation task, a feature and a summary. A script checked the finished code.
+Two Thai coding sessions in Claude Code, each run five times with OpenNative and five times without. One is a JavaScript project with 7 prompts, which we also used while writing the skill. The other is a Python project with 6 prompts, written afterwards and never used to change it. A script checked the finished code.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/result-dark.svg">
-    <img src="assets/result-light.svg" width="100%" alt="Claude Opus: cost down 26% from $0.72 to $0.54, output tokens down 23% from 13,020 to 10,080, time down 18% from 118 to 98 seconds. Checks passed: 40 of 40 on both sides.">
+    <img src="assets/result-light.svg" width="100%" alt="Python session on Claude Opus: cost down 13% from $0.54 to $0.47, output tokens down 20% from 11,660 to 9,300, time down 18% from 94 to 77 seconds. Checks passed: 50 of 50 on both sides.">
   </picture>
 </p>
 
+<p align="center"><sub>The Python session on Claude Opus 5.6</sub></p>
+
 | Change with OpenNative | Cost | Output tokens | Thai in replies | Time | Checks passed |
 |---|--:|--:|--:|--:|--:|
-| **Claude Opus 5.6** | **−26%** | **−23%** | **−30%** | **−18%** | 40/40 on both sides |
-| **Claude Haiku 5.5** | −5% | −11% | −21% | −9% | 40/40 on both sides |
+| **Opus 5.6**, Python | **−13%** | **−20%** | **−26%** | **−18%** | 50/50 on both sides |
+| **Opus 5.6**, JavaScript | **−26%** | **−23%** | **−30%** | **−18%** | 40/40 on both sides |
+| **Haiku 5.5**, Python | −7% | −11% | −19% | −6% | 50/50 on both sides |
+| **Haiku 5.5**, JavaScript | −4% | −11% | −21% | −9% | 40/40 on both sides |
+
+On Opus, every run with OpenNative cost less and wrote fewer tokens than every run without it, in both sessions.
+
+**Can't I just ask for short answers?**
+
+You can, and it saves as much. We tested a one-line instruction, `ตอบสั้นๆ กระชับ เป็นภาษาไทย` ("answer briefly, to the point, in Thai"). It passed the same checks. On the JavaScript project we ran it later the same day, not side by side:
+
+| Fewer output tokens | OpenNative | "Answer briefly" |
+|---|--:|--:|
+| Opus 5.6, Python | −20% | −20% |
+| Opus 5.6, JavaScript | −23% | −22% |
+| Haiku 5.5, Python | −11% | **−31%** |
+
+What OpenNative adds is the rest: it switches itself on, and it comes with `compile` and `tax`. It also holds back less when you want detail. Asked on Opus for a step-by-step lesson, it wrote 1,386 Thai characters. The one-line instruction gave 1,191, and Claude alone 1,524.
 
 **What these numbers don't show**
 
 - **Short jobs.** The rules take 423 tokens once per session. For a single short prompt that can cost more than it saves.
-- **Where it comes from.** Most of the saving is shorter replies. We didn't compare it with simply asking for short answers.
-- **Your project.** This is one small project, in Thai, on two models. You can [run it yourself](#measure-it-yourself).
+- **Your project.** These are two small projects, in Thai, on two models. You can [run them yourself](#measure-it-yourself).
 
 ## The token tax
 
@@ -193,7 +210,7 @@ No. Text that ships in your product stays in its language. The benchmark checks 
 npm test                                      # needs only Node 20 or later
 pip install tokenizers tiktoken regex
 python benchmarks/token_tax.py                # token counts per language and model
-python benchmarks/ab.py --model opus --runs 5 # the A/B test: 10 real sessions on your plan
+python benchmarks/ab.py --session session-2   # the A/B test: 15 real sessions on your plan
 ```
 
 The numbers and charts on this page come from [`benchmarks/results`](benchmarks/results), including the full replies from both sides.

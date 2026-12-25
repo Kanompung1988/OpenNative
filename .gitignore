@@ -10,3 +10,6 @@ Thumbs.db
 .vscode/settings.json
 .idea/
 package-lock.json
+
+# Social post images: made by assets/src/render.mjs, not needed by anyone installing the skill
+assets/post-*.png
