@@ -1,0 +1,10 @@
+{
+  "name": "opennative",
+  "version": "1.0.0",
+  "description": "Prompt in your language. The agent works in English, replies in your language, and stops paying the token tax where you don't read.",
+  "author": { "name": "OpenNative Team", "url": "https://github.com/Kanompung1988" },
+  "homepage": "https://github.com/Kanompung1988/OpenNative",
+  "repository": "https://github.com/Kanompung1988/OpenNative",
+  "license": "MIT",
+  "keywords": ["thai", "japanese", "chinese", "korean", "vietnamese", "multilingual", "tokens", "claude-md"]
+}
