@@ -6,7 +6,7 @@
 
 <p align="center">
   The same text costs more tokens in most languages than in English. OpenNative keeps the replies in yours,<br>
-  makes them shorter, and moves the text you never read into English.
+  makes them shorter, and can turn your CLAUDE.md into an English build the agent reads.
 </p>
 
 <p align="center">
@@ -34,7 +34,7 @@
 </p>
 
 > [!NOTE]
-> **What to expect.** In our two Thai test sessions on Claude Opus, cost fell 13% and 26%, and the finished code passed the same checks. It pays off over a conversation: for a single short prompt, the skill's own rules can cost more than they save. [All results and limits](#results)
+> **What to expect.** In our two Thai test sessions on Claude Opus, cost fell 13% and 15%, and the finished code passed the same checks. It pays off over a conversation: for a single short prompt, the skill's own rules can cost more than they save. [All results and limits](#results)
 
 ---
 
@@ -121,9 +121,13 @@ Two Thai coding sessions in Claude Code, each run five times with OpenNative and
 | Change with OpenNative | Cost | Output tokens | Thai in replies | Time | Checks passed |
 |---|--:|--:|--:|--:|--:|
 | **Opus 5.6**, Python | **−13%** | **−20%** | **−26%** | **−18%** | 50/50 on both sides |
-| **Opus 5.6**, JavaScript | **−26%** | **−23%** | **−30%** | **−18%** | 40/40 on both sides |
+| **Opus 5.6**, JavaScript | **−15%** * | **−23%** | **−30%** | **−16%** * | 40/40 on both sides |
 | **Haiku 5.5**, Python | −7% | −11% | −19% | −6% | 50/50 on both sides |
 | **Haiku 5.5**, JavaScript | −4% | −11% | −21% | −9% | 40/40 on both sides |
+
+<sub>* Without two of the five runs that had no skill: they started with an empty prompt cache, which made them slower and about $0.20 dearer. Counting them, cost fell 26% and time 18%. An earlier version of this page showed those figures.</sub>
+
+Almost all of the saving comes from shorter replies. Claude already did its work in English: without the skill, its tool calls held 102 to 240 Thai characters per session, against more than 5,000 in the replies.
 
 On Opus, every run with OpenNative cost less and wrote fewer tokens than every run without it, in both sessions.
 
@@ -193,7 +197,7 @@ The skill is one [SKILL.md](skills/opennative/SKILL.md) and one [script](skills/
 ## Questions
 
 **Why not translate my prompt before it is sent?**<br>
-A Claude Code hook can add to a prompt but not replace it, and by the time a skill is read, your prompt has already been counted. Prompts are also the small part: in our test session they held 800 Thai characters, and the replies held 5,551. So OpenNative works on the replies, and on files that load every session.
+Prompts are the small part: in our test session they held 800 Thai characters, and the replies held 5,551. So OpenNative works on the replies, and on files that load every session.
 
 **Is it worth it for Chinese or Japanese?**<br>
 Less so on Claude, where they cost about 1.2x. You still get the shorter replies.
