@@ -1,10 +1,11 @@
 {
   "name": "opennative",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Agent skill and Claude Code plugin: prompt in your language without paying the token tax",
+  "description": "An interpreter for Claude Code: Claude works in English, you read and type your own language",
   "scripts": {
-    "test": "node --test tests/opennative.test.mjs"
+    "test": "node --test tests/opennative.test.mjs tests/text.test.mjs",
+    "test:plugin": "claude plugin validate . --strict && claude plugin test ."
   },
   "keywords": [
     "agent-skill",

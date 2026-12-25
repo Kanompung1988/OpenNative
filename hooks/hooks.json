@@ -1,11 +1,36 @@
 {
-  "description": "Load the OpenNative rules on the first non-English prompt, and warn when a compiled context file is out of date.",
+  "description": "Interpret between the user's language and English, load the OpenNative rules where that isn't possible, and warn when a compiled context file is out of date.",
+  "modules": [
+    "./interpreter.js"
+  ],
   "hooks": {
     "SessionStart": [
-      { "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/opennative.mjs"], "timeout": 10 }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/opennative.mjs"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
     ],
     "UserPromptSubmit": [
-      { "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/opennative.mjs"], "timeout": 10 }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/opennative.mjs"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

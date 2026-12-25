@@ -11,7 +11,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (f) => readFileSync(join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
 const tax = JSON.parse(read('benchmarks/results/token-tax.json'));
 const ab = JSON.parse(read('benchmarks/results/session-opus.json'));
-const ab2 = JSON.parse(read('benchmarks/results/session-2-opus.json'));
+const both = JSON.parse(read('benchmarks/results/session-2-opus-interpreter-final.json'));
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && existsSync(p));
 if (!CHROME) throw new Error('Chrome not found. Set CHROME to its path.');
@@ -51,8 +51,8 @@ code,pre,.mono{font-family:"JetBrains Mono","Anuphan",monospace}
 
 function banner(lang) {
   const t = {
-    en: { a: 'Your language.', b: 'Fewer tokens.', size: 84, sub: 'An agent skill that replies in your language, and works in English where you don’t read.', chips: ['Switches itself on', 'No dependencies', 'Open source'], foot: 'Claude Code plugin · also installs in Codex and Cursor' },
-    th: { a: 'พิมพ์ไทยเหมือนเดิม', b: 'ใช้ token น้อยลง', size: 74, sub: 'Agent skill ที่ตอบเป็นภาษาไทย และทำงานเป็นอังกฤษในส่วนที่คุณไม่ได้อ่าน', chips: ['เปิดเองอัตโนมัติ', 'ไม่มี dependency', 'Open source'], foot: 'Plugin สำหรับ Claude Code · ติดตั้งใน Codex และ Cursor ได้ด้วย' },
+    en: { a: 'Your language.', b: 'Fewer tokens.', size: 84, sub: 'You read full replies in your language. Claude writes and rereads them in English.', chips: ['Every paragraph checked', 'No API key', 'Open source'], foot: 'An interpreter for Claude Code', you: 'You read', it: 'Claude writes' },
+    th: { a: 'อ่านไทยเต็มๆ', b: 'ใช้ token น้อยลง', size: 74, sub: 'คุณอ่านคำตอบภาษาไทยครบทุกย่อหน้า ส่วน Claude เขียนและอ่านซ้ำเป็นอังกฤษ', chips: ['ตรวจทุกย่อหน้า', 'ไม่ต้องมี API key', 'Open source'], foot: 'ล่ามสำหรับ Claude Code', you: 'คุณอ่าน', it: 'Claude เขียน' },
   }[lang];
   const { en, th } = tax.example;
   return { name: lang === 'en' ? 'banner' : 'banner-th', w: 1280, h: 640, scale: 1.25, html: `<style>
@@ -67,16 +67,16 @@ h1 span{display:block;color:#ffe3cf}
 .chip b{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ffe3cf;margin-right:9px;vertical-align:2px}
 .foot{position:absolute;bottom:34px;font-size:15px;font-weight:600;color:rgba(255,255,255,.9)}
 .say{position:absolute;color:var(--ink);background:#fff;border-radius:28px;padding:26px 28px;box-shadow:0 30px 50px rgba(70,15,5,.34)}
-.say p{font-size:20px;line-height:1.45;font-weight:600;margin-bottom:16px}
+.say em{display:block;font-style:normal;font-size:14px;font-weight:700;color:var(--dim);margin-bottom:6px}.say p{font-size:20px;line-height:1.45;font-weight:600;margin-bottom:16px}
 .say small{display:block;margin-top:15px;font-size:16px;font-weight:700;color:var(--dim)}.say small b{font-size:30px;font-weight:800;letter-spacing:-.02em;margin-right:7px}
-.one{right:92px;top:84px;width:402px;transform:rotate(-2deg);border-bottom-left-radius:6px}.one small b{color:var(--orange)}
+.one{right:92px;top:66px;width:402px;transform:rotate(-2deg);border-bottom-left-radius:6px}.one small b{color:var(--orange)}
 .two{right:60px;top:378px;width:352px;transform:rotate(1.6deg);border-bottom-right-radius:6px}.two small b{color:var(--blue)}
 </style><span class="arc" style="width:880px;height:880px;right:-330px;top:-330px"></span><span class="arc" style="width:620px;height:620px;right:-170px;top:-120px;opacity:.6"></span>
 <div class="lock"><span class="mark">${'<i></i>'.repeat(11)}</span>OpenNative</div>
 <h1>${t.a}<span>${t.b}</span></h1><p class="sub">${t.sub}</p>
 <div class="chips">${t.chips.map((c) => `<span class="chip"><b></b>${c}</span>`).join('')}</div>
-<div class="say one"><p>${esc(th.text)}</p>${squares(th.tokens, 'o')}<small><b>${th.tokens}</b>tokens</small></div>
-<div class="say two"><p>${esc(en.text)}</p>${squares(en.tokens, 'b')}<small><b>${en.tokens}</b>tokens</small></div>
+<div class="say one"><em>${t.you}</em><p>${esc(th.text)}</p>${squares(th.tokens, 'o')}<small><b>${th.tokens}</b>tokens</small></div>
+<div class="say two"><em>${t.it}</em><p>${esc(en.text)}</p>${squares(en.tokens, 'b')}<small><b>${en.tokens}</b>tokens</small></div>
 <p class="foot" style="left:88px">${t.foot}</p>` };
 }
 
@@ -84,14 +84,9 @@ h1 span{display:block;color:#ffe3cf}
 function post() {
   const { en, th } = tax.example;
   // The drop in each of the two test sessions, smaller first.
-  // Baseline runs 0 and 2 of the first session started with an empty prompt cache, which adds cost and time
-  // that have nothing to do with the skill. Token counts are not affected.
-  const mean = (d, arm, k) => {
-    const v = d.rows.filter((r) => r.arm === arm && !(d === ab && arm === 'baseline' && k !== 'output_tokens' && [0, 2].includes(r.run))).map((r) => r[k]);
-    return v.reduce((a, b) => a + b) / v.length;
-  };
-  const drop = (k) => [...new Set([ab, ab2].map((d) => Math.round((1 - mean(d, 'opennative', k) / mean(d, 'baseline', k)) * 100)).sort((a, b) => a - b))].join('–') + '%';
-  const stats = [[drop('cost_usd'), 'ค่าใช้จ่ายลดลง'], [drop('output_tokens'), 'output token ลดลง'], [drop('seconds'), 'เวลาลดลง']];
+  const files = ['session-2-opus-interpreter', 'session-opus-interpreter'].map((f) => JSON.parse(read(`benchmarks/results/${f}.json`)));
+  const drop = (k) => [...new Set(files.map((d) => Math.round((1 - d.summary.interpreter[k].mean / d.summary.baseline[k].mean) * 100)).sort((a, b) => a - b))].join('–') + '%';
+  const stats = [[drop('cost_usd'), 'ค่าใช้จ่ายลดลง<br>รวมค่าแปลแล้ว'], [drop('output_tokens'), 'token ที่ Claude เขียน<br>ลดลง'], ['ไม่ตัด', 'คำตอบภาษาไทย<br>ยังได้อ่านเต็ม']];
   return { name: 'post-th', w: 1080, h: 1350, scale: 2, html: `<style>
 body{color:#fff;background:radial-gradient(900px 620px at 0 -6%,rgba(255,214,170,.5),transparent 62%),radial-gradient(900px 700px at 106% 104%,rgba(60,20,60,.6),transparent 62%),linear-gradient(150deg,#ee6a26 0%,#d2461a 52%,#9c2c1c 100%)}
 .arc{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.16)}
@@ -104,17 +99,37 @@ h1{position:absolute;left:68px;top:172px;font-size:104px;line-height:1.26;font-w
 .say small{display:block;margin-top:14px;font-size:24px;font-weight:700;color:var(--dim)}.say small b{font-size:52px;line-height:1;font-weight:800;letter-spacing:-.03em;margin-right:10px}
 .one{left:58px;top:548px;width:782px;transform:rotate(-1.4deg);border-bottom-left-radius:8px}.one small b{color:var(--orange)}.two p{font-size:25.5px;letter-spacing:-.012em}
 .two{right:56px;top:846px;width:800px;transform:rotate(1deg);border-bottom-right-radius:8px}.two small b{color:var(--blue)}
-.stats{position:absolute;left:72px;right:72px;top:1092px;display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between}.stats b{display:block;white-space:nowrap;font-size:70px;line-height:1.1;font-weight:800;letter-spacing:-.04em}.stats span{font-size:27px;font-weight:600;color:#ffe3cf}
-.note{position:absolute;left:72px;top:1228px;font-size:20px;font-weight:500;color:rgba(255,255,255,.88)}
+.stats{position:absolute;left:72px;right:72px;top:1072px;display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between}.stats b{display:block;white-space:nowrap;font-size:70px;line-height:1.1;font-weight:800;letter-spacing:-.04em}.stats span{display:block;font-size:25px;line-height:1.35;font-weight:600;color:#ffe3cf}
+.note{position:absolute;left:72px;top:1238px;font-size:20px;font-weight:500;color:rgba(255,255,255,.88)}
 .foot{position:absolute;left:72px;bottom:38px}.foot b{font-size:27px;font-weight:700}
 </style><span class="arc" style="width:1100px;height:1100px;right:-470px;top:-420px"></span><span class="arc" style="width:760px;height:760px;right:-250px;top:-170px;opacity:.6"></span>
 <div class="lock"><span class="mark">${'<i></i>'.repeat(11)}</span>OpenNative</div><span class="free">ฟรี · Open source</span>
-<h1>พิมพ์ไทยเหมือนเดิม<span>ใช้ token น้อยลง</span></h1><p class="sub">Skill สำหรับ Claude Code ติดตั้ง 2 บรรทัด แล้วเปิดเองเมื่อพิมพ์ไทย</p>
-<div class="say one"><p>${esc(th.text)}</p>${squares(th.tokens, 'o')}<small><b>${th.tokens}</b>tokens ภาษาไทย</small></div>
-<div class="say two"><p>${esc(en.text)}</p>${squares(en.tokens, 'b')}<small><b>${en.tokens}</b>tokens ภาษาอังกฤษ</small></div>
+<h1>อ่านไทยเต็มๆ<span>ใช้ token น้อยลง</span></h1><p class="sub">ล่ามสำหรับ Claude Code ติดตั้ง 2 บรรทัด ไม่ต้องมี API key</p>
+<div class="say one"><p>${esc(th.text)}</p>${squares(th.tokens, 'o')}<small><b>${th.tokens}</b>tokens ที่คุณอ่าน</small></div>
+<div class="say two"><p>${esc(en.text)}</p>${squares(en.tokens, 'b')}<small><b>${en.tokens}</b>tokens ที่ Claude เขียน</small></div>
 <div class="stats">${stats.map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join('')}</div>
-<p class="note">เทียบใช้กับไม่ใช้ skill ใน 2 ชุดทดสอบ ชุดละ ${ab.runs} รอบต่อฝั่ง บน Claude Opus 5.6 โค้ดผ่านการตรวจเท่ากัน</p>
+<p class="note">เทียบใช้กับไม่ใช้ ใน 2 โปรเจกต์ทดสอบ โปรเจกต์ละ ${files[0].runs} รอบต่อฝั่ง บน Claude Opus 5.6</p>
 <p class="foot"><b>github.com/Kanompung1988/OpenNative</b></p>` };
+}
+
+/** One reply of an interpreter session, word for word: what the person reads and what the conversation holds. */
+function screen(lang) {
+  const PROMPT = 1, { replies: read_, replies_stored: kept } = both.rows[0];
+  const prompt = read('benchmarks/session-2/prompts.txt').split('\n---\n')[PROMPT].trim();
+  const t = lang === 'en'
+    ? { you: 'You type', a: 'On your screen', b: 'In the conversation', as: 'Claude Haiku translates it as Claude writes', bs: 'What Claude writes and reads back', ns: 'tokens if Claude wrote this itself', n: 'tokens' }
+    : { you: 'คุณพิมพ์', a: 'บนหน้าจอของคุณ', b: 'ในบทสนทนาจริง', as: 'Claude Haiku แปลให้ระหว่างที่ Claude เขียน', bs: 'สิ่งที่ Claude เขียนและอ่านซ้ำ', ns: 'token ถ้า Claude เขียนเอง', n: 'token' };
+  const side = (title, sub, md, cls, n, unit) => `<div class="card ${cls}"><header><h2>${title}</h2><span>${sub}</span></header><div class="md">${markdown(md)}</div><footer><b>${n.toLocaleString('en-US')}</b>${unit}</footer></div>`;
+  return { name: lang === 'en' ? 'screen' : 'screen-th', w: 1280, h: 860, fit: true, html: `<style>
+body{padding:36px 40px 44px}.ask{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:baseline;margin:0 auto 26px;font-size:18px;line-height:1.6;font-weight:600;background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px 26px}.ask b{color:var(--dim);font-size:15px;white-space:nowrap}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.card{padding:26px 30px 30px}header{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:18px}
+h2{font-size:24px;font-weight:800;letter-spacing:-.02em}header span{font-size:15.5px;font-weight:600;color:var(--dim)}
+.you{border:2px solid var(--orange)}.you h2{color:#c9440f}.it{border:2px solid var(--blue)}.it h2{color:#1c66bd}
+.md{font-family:"Plus Jakarta Sans","Anuphan",sans-serif;font-size:16.5px;line-height:1.65}.md>*+*{margin-top:14px}.md ul{padding-left:20px}.md li+li{margin-top:7px}
+.md code{font-size:.84em;background:#f3efea;border-radius:5px;padding:2px 6px}
+.card{display:flex;flex-direction:column}footer{margin-top:auto;padding-top:22px;font-size:17px;font-weight:600;color:var(--dim)}footer b{font-size:46px;line-height:1;font-weight:800;letter-spacing:-.03em;margin-right:12px}.you footer b{color:#c9440f}.it footer b{color:#1c66bd}
+</style><p class="ask"><b>${t.you}</b><span>${rich(prompt)}</span></p><div class="pair">${side(t.a, t.as, read_[PROMPT], 'you', tax.sizes.reply_screen, t.ns)}${side(t.b, t.bs, kept[PROMPT], 'it', tax.sizes.reply_stored, t.n)}</div>` };
 }
 
 /** The median reply to one benchmark prompt from each side, word for word. */
@@ -160,7 +175,7 @@ function taxReport() {
 </style><div class="term"><div class="dots"><i></i><i></i><i></i></div><p class="cmd mono"><b>&gt;</b> /opennative tax</p><pre>${lines.map(paint).join('\n')}</pre></div>` };
 }
 
-const pages = [banner('en'), banner('th'), post(), replies('en'), replies('th'), compile('en'), compile('th'), ...(existsSync(join(ROOT, 'assets/src/tax-example.txt')) ? [taxReport()] : [])];
+const pages = [banner('en'), banner('th'), post(), screen('en'), screen('th'), replies('en'), replies('th'), compile('en'), compile('th'), ...(existsSync(join(ROOT, 'assets/src/tax-example.txt')) ? [taxReport()] : [])];
 const only = process.argv.slice(2);
 const tmp = mkdtempSync(join(tmpdir(), 'opennative-img-'));
 const chrome = (...args) => spawnSync(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--user-data-dir=${join(tmp, 'profile')}`, '--virtual-time-budget=8000', ...args], { encoding: 'utf8', timeout: 60000 });

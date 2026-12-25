@@ -7,7 +7,7 @@ description: >
   same work costs fewer tokens. Use whenever the user writes a coding request in a non-English language,
   and when they say "opennative", "token tax", "ประหยัด token", or ask to shrink or translate a
   non-English CLAUDE.md or AGENTS.md.
-argument-hint: "[compile | tax | off]"
+argument-hint: "[on | both | off | compile | tax]"
 allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/opennative.mjs" *), PowerShell(node "${CLAUDE_SKILL_DIR}/scripts/opennative.mjs" *)
 license: MIT
 ---
@@ -29,12 +29,19 @@ and most of that goes into replies. So:
 - **If a request reads two ways**, check the code, then ask one short question or say which reading you
   chose.
 
+If a message says OpenNative's interpreter is on, follow that message instead of the first rule above.
+
 ## Commands
 
 The user typed: `$ARGUMENTS`
 
 - Nothing: follow these rules for the rest of the session. Confirm in one line, in the user's language.
-- `off`: stop following them until the user turns them on again.
+- `on`: the same, and the interpreter runs even where it saves little.
+- `both`: the interpreter now translates the user's prompts too. Confirm with: "Your prompts are now
+  translated into English too. `/opennative on` goes back to replies only." If no message says an
+  interpreter is on, say that this needs a newer Claude Code.
+- `off`: stop following these rules and the interpreter's, and reply in the user's language, until the
+  user turns them on again. Confirm in one line.
 - `compile [file]`: run `node "${CLAUDE_SKILL_DIR}/scripts/opennative.mjs" compile <file>` and follow the
   steps it prints. Without a file it lists the ones worth compiling: take those in this project, and
   leave files in the home folder unless the user names them.

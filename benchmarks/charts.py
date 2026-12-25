@@ -28,23 +28,23 @@ def svg(w, h, body, t, title, radius=12):
 
 
 def result(ab, t):
-    """Each measure as its change, over a pair of bars: without the skill, then with it."""
+    """Each measure as its change, over a pair of bars: without the plugin, then with it."""
     s, cols = ab["summary"], []
-    for key, label, show in (("cost_usd", "Cost", lambda v: f"${v:.2f}"), ("output_tokens", "Output tokens", lambda v: f"{round(v, -1):,.0f}"),
-                             ("seconds", "Time", lambda v: f"{v:.0f} s")):
-        cols.append((label, s["baseline"][key]["mean"], s["opennative"][key]["mean"], show))
+    for key, label, show in (("cost_usd", "Cost, translation included", lambda v: f"${v:.2f}"), ("output_tokens", "Tokens Claude writes", lambda v: f"{round(v, -1):,.0f}"),
+                             ("reply_thai_chars", "Thai characters you read", lambda v: f"{round(v, -1):,.0f}")):
+        cols.append((label, s["baseline"][key]["mean"], s["interpreter"][key]["mean"], show))
     body = []
     for i, (label, before, after, show) in enumerate(cols):
         x, full = 40 + i * 364, 230
-        body += [text(x, 40, label, 17, t["dim"], 600), text(x - 2, 96, f"−{1 - after / before:.0%}", 50, t["ink"], 700)]
+        body += [text(x, 40, label, 17, t["dim"], 600), text(x - 2, 96, f"{'−' if after < before else '+'}{abs(1 - after / before):.0%}", 50, t["ink"], 700)]
         for y, v, fill, ink in ((124, before, t["muted"], t["dim"]), (156, after, t["b"], t["ink"])):
-            w = full * v / before
+            w = full * v / max(before, after)
             body += [f'<path d="M{x} {y}h{w - 5:.1f}a5 5 0 0 1 5 5v12a5 5 0 0 1 -5 5h-{w - 5:.1f}z" fill="{fill}"/>', text(x + w + 10, y + 17, show(v), 16, ink, 600)]
     y = 216
     for x, name, fill in ((40, "Without OpenNative", t["muted"]), (222, "With OpenNative", t["b"])):
         body += [f'<rect x="{x}" y="{y - 11}" width="13" height="13" rx="3" fill="{fill}"/>', text(x + 21, y, name, 15, t["dim"])]
     passed = lambda arm: f"{s[arm]['checks_passed']}/{s[arm]['checks']}"
-    body.append(text(1100, y, f"Checks passed: {passed('baseline')} without, {passed('opennative')} with", 15, t["dim"], anchor="end"))
+    body.append(text(1100, y, f"Checks passed: {passed('baseline')} without, {passed('interpreter')} with", 15, t["dim"], anchor="end"))
     title = ", ".join(f"{l} {show(b)} without and {show(a)} with" for l, b, a, show in cols)
     return svg(1140, 240, body, t, f"OpenNative on Claude Opus, mean of {ab['runs']} runs: {title}")
 
@@ -76,7 +76,7 @@ def icon(t):
 
 def main():
     tax = json.loads((RESULTS / "token-tax.json").read_text("utf-8"))
-    ab = json.loads((RESULTS / "session-2-opus.json").read_text("utf-8"))
+    ab = json.loads((RESULTS / "session-2-opus-interpreter.json").read_text("utf-8"))
     out = ROOT / "assets"
     out.mkdir(exist_ok=True)
     for name, t in THEMES.items():

@@ -367,7 +367,10 @@
     }
   },
   "sizes": {
-    "rules": 423,
+    "reply_stored": 329,
+    "reply_screen": 682,
+    "interpreter_rules": 345,
+    "rules": 454,
     "compile_source": 1195,
     "compile_build": 682
   },

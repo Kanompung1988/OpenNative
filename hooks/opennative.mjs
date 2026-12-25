@@ -46,6 +46,7 @@ function run(event) {
     save({ off: command[1] === 'off', loaded: true });
     return null;
   }
+  if (process.env.OPENNATIVE_INTERPRETER === '1') return null; // the interpreter gives its own rules
   if (state.loaded || state.off) return null;
   const lang = detect(prompt);
   if (!lang) return null;

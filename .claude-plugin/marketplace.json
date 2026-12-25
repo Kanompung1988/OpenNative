@@ -1,12 +1,12 @@
 {
   "name": "opennative",
-  "description": "OpenNative: prompt AI coding agents in your own language without paying the token tax.",
+  "description": "OpenNative: an interpreter between you and Claude Code, so you work in your own language and Claude works in English.",
   "owner": { "name": "OpenNative Team", "url": "https://github.com/Kanompung1988" },
   "plugins": [
     {
       "name": "opennative",
       "source": "./",
-      "description": "The agent works in English, replies in your language, and compiles your CLAUDE.md to English."
+      "description": "Claude works and replies in English, and you read it in your own language. Also compiles your CLAUDE.md to English."
     }
   ]
 }

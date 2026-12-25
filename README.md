@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="#install"><img src="assets/banner.png" alt="OpenNative. Your language, fewer tokens. The same rule is 49 tokens in Thai and 18 in English on Claude." width="100%"></a>
+  <a href="#install"><img src="assets/banner.png" alt="OpenNative. Your language, fewer tokens. The same sentence is 49 tokens in Thai and 18 in English on Claude." width="100%"></a>
 </p>
 
-<h3 align="center">Keep prompting in your own language.</h3>
+<h3 align="center">Read full replies in your language, while Claude writes them in English.</h3>
 
 <p align="center">
-  The same text costs more tokens in most languages than in English. OpenNative keeps the replies in yours,<br>
-  makes them shorter, and can turn your CLAUDE.md into an English build the agent reads.
+  OpenNative is an interpreter between you and Claude Code. You type and read your own language.<br>
+  Claude writes and rereads its replies in English, which takes fewer tokens. Your code and UI text stay as they are.
 </p>
 
 <p align="center">
@@ -25,16 +25,16 @@
 
 <p align="center">
   <a href="#install"><b>Install</b></a> &nbsp;·&nbsp;
-  <a href="#see-the-difference"><b>See the difference</b></a> &nbsp;·&nbsp;
-  <a href="#what-it-does"><b>What it does</b></a> &nbsp;·&nbsp;
-  <a href="#results"><b>Results</b></a> &nbsp;·&nbsp;
-  <a href="#the-token-tax"><b>Token tax</b></a> &nbsp;·&nbsp;
+  <a href="#see-it"><b>See it</b></a> &nbsp;·&nbsp;
   <a href="#how-it-works"><b>How it works</b></a> &nbsp;·&nbsp;
+  <a href="#results"><b>Results</b></a> &nbsp;·&nbsp;
+  <a href="#commands"><b>Commands</b></a> &nbsp;·&nbsp;
+  <a href="#the-token-tax"><b>Token tax</b></a> &nbsp;·&nbsp;
   <a href="#questions"><b>Questions</b></a>
 </p>
 
 > [!NOTE]
-> **What to expect.** In our two Thai test sessions on Claude Opus, cost fell 13% and 15%, and the finished code passed the same checks. It pays off over a conversation: for a single short prompt, the skill's own rules can cost more than they save. [All results and limits](#results)
+> **What to expect.** In our two Thai test projects on Claude Opus, cost fell 15% with the translation included, and the replies were not shortened. It is a translation, though: it reads a little stiffer than Claude's own Thai, and `/original` shows you the English at any time. [All results and limits](#results)
 
 ---
 
@@ -47,38 +47,147 @@
 /plugin install opennative@opennative
 ```
 
-That's all. Write a prompt in your language and it switches itself on. Sessions in English never load it.
+That's all. No API key, server or account: the translation runs on Claude Haiku, on the plan you already use. Write a prompt in your language and it switches itself on. Sessions in English are left alone.
 
-**Codex, Cursor and other agents**
+The interpreter needs Claude Code **2.1.339** or later (`claude update`). Where it can't run, OpenNative uses its simpler mode instead: Claude replies in your language, but shorter.
+
+**Codex, Cursor and other agents** get the simpler mode:
 
 ```bash
 npx skills add Kanompung1988/OpenNative
 ```
 
-| | Claude Code | Codex, Cursor and others |
-|---|---|---|
-| **Starts by itself** | Yes, on your first prompt in one of 11 languages | When the agent finds it fits, or when you call it by name |
-| **Commands** | `/opennative`, `off`, `compile`, `tax` | Ask for them in words. `tax` reads Claude Code history only |
-| **Tested** | Real sessions, results below | Installation only. [Tell us how it goes](https://github.com/Kanompung1988/OpenNative/issues) |
+| | Mode |
+|---|---|
+| **Claude Code**, writing Thai, Vietnamese, Korean, Hindi, Arabic, Burmese, Khmer or Lao | Interpreter |
+| **Claude Code**, writing Japanese, Chinese or Russian | Shorter replies. On Claude these cost only 1.2 to 1.4 times as much as English, so translating saves little. `/opennative on` turns the interpreter on anyway |
+| **Claude Code** with Haiku as your model, `claude -p`, or a version before 2.1.339 | Shorter replies |
+| **Codex, Cursor and others** | Shorter replies. We have only tested the installation. [Tell us how it goes](https://github.com/Kanompung1988/OpenNative/issues) |
 
-## See the difference
+## See it
 
-The same request in the same project, on Claude Opus. These are the median replies from our test, word for word.
+One real reply from our test, word for word. You see the left side. The conversation holds the right side.
 
 <p align="center">
-  <img src="assets/reply.png" alt="Two real Thai replies to one request. Without OpenNative: 547 Thai characters, with a table that repeats the request. With OpenNative: 339 characters, with the same two warnings." width="100%">
+  <img src="assets/screen.png" alt="A Thai request and one reply in two languages. On your screen: the full reply in Thai, 682 tokens if Claude wrote it itself. In the conversation: the same reply in English, 329 tokens." width="100%">
 </p>
 
-The table that repeated the request is gone. The two warnings, about phone numbers with dashes and the loose email check, are still there.
+## How it works
 
-## What it does
+```mermaid
+flowchart LR
+  you(["You"]) -->|"type in your language"| claude["Claude<br/>writes in English"]
+  claude -->|"one paragraph at a time"| haiku["Claude Haiku<br/>translates"]
+  haiku --> check{"Script checks<br/>the paragraph"}
+  check -->|"pass"| screen["Your screen<br/>in your language"]
+  check -->|"fail twice"| english["That paragraph<br/>in English"]
+  claude --> memory[("Conversation<br/>in English")]
+  memory -->|"reread every turn"| claude
+```
+
+Each paragraph is translated as soon as Claude finishes it, in about 1.3 seconds. A script, not a model, then compares it with the English. It asks for a new translation if:
+
+- code, a file name, a link or a number is missing or different
+- text in another script, such as a Thai button label or a name in your data, was changed
+- a line was dropped, or something was added
+- a question to you no longer reads as a question
+- it is in the wrong language
+
+If the second try fails too, you see that paragraph in English, so nothing is ever hidden. And if the translator stops answering altogether, Claude goes back to writing your language itself.
+
+The translations are kept with the conversation, so they come back when you resume it. The interpreter is one [file](hooks/interpreter.js) and its checks are in [another](skills/opennative/scripts/text.mjs).
+
+| What | In which language |
+|---|---|
+| **Replies to you** | Yours on the screen, English in the conversation |
+| **Questions with options, plans you approve, emails and posts you asked for** | Yours. Claude writes these itself |
+| **UI text and messages in your product** | Unchanged. A button that must say `"ยืนยันรับเงิน"` still says it |
+| **Your prompts** | Sent as you typed them, unless you turn on [`/opennative both`](#commands) |
+| **Code comments and commits** | Whatever your repo already uses |
+
+## Results
+
+Two small Thai coding projects in Claude Code on Opus 5.6, each run five times with the interpreter and five times without, side by side. A script checked the finished code. The cost includes the translation, which was about $0.01 per session.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/result-dark.svg">
+    <img src="assets/result-light.svg" width="100%" alt="Python project on Claude Opus: cost down 15% from $0.54 to $0.46 with the translation included, tokens Claude writes down 28% from 11,500 to 8,300, Thai characters you read up 39% from 4,920 to 6,830. Checks passed: 49 of 50 without, 50 of 50 with.">
+  </picture>
+</p>
+
+<p align="center"><sub>The Python project, 6 prompts</sub></p>
+
+| Change with the interpreter | Cost | Tokens Claude writes | Thai you read | Time | Checks passed |
+|---|--:|--:|--:|--:|--:|
+| **Python**, 6 prompts | **−15%** | **−28%** | +39% | −4% | 50/50, and 49/50 without |
+| **JavaScript**, 7 prompts | **−15%** | **−24%** | +21% | −3% | 40/40 on both sides |
+
+In both projects, every session with the interpreter cost less than every session without it. The extra Thai is mostly because translated Thai is wordier, so read it as "nothing was cut", not as more detail.
+
+**Can't I just ask for short answers?**
+
+You can, and it also saves. But then you get less to read. We tested the instruction `ตอบสั้นๆ กระชับ เป็นภาษาไทย` ("answer briefly, to the point, in Thai") on the same projects in an earlier run:
+
+| Compared with plain Claude | Interpreter | "Answer briefly" |
+|---|--:|--:|
+| Tokens Claude writes, Python | **−28%** | −20% |
+| Tokens Claude writes, JavaScript | **−24%** | −22% |
+| Thai you read, Python | **+39%** | −28% |
+| Thai you read, JavaScript | **+21%** | −28% |
+
+**How good is the translation?**
+
+We asked Claude Sonnet to compare translated replies with the English and report anything that would mislead a reader. In 65 replies from an early version it found 18 problems, one of them serious. Nearly all had three causes, such as a suggestion that read like a decision. We fixed those and ran four new sessions: in their 26 replies it found 1 minor problem, a heading that said "no tests" for "missing tests". A model did this check, so treat it as a good sign and not as proof.
+
+<sub>The table above was measured before those fixes. The four new sessions passed all 36 checks. The two in Python cost $0.45 each, about the same as in the chart. The two in JavaScript cost $0.55 and $0.57, a little above the $0.54 average behind the table.</sub>
+
+**Limits**
+
+- **Read the English before a risky decision.** `/original` switches the whole conversation to what Claude really wrote, and back.
+- **Text arrives by the paragraph**, because each one is checked before you see it.
+- **Short jobs save little.** The interpreter's rules take 345 tokens, once per session.
+- **Where we tried it.** A real terminal on Windows with Claude Code 2.1.358. For the VS Code panel and the desktop app we only have automated tests.
+- **Your project will differ.** These are two small projects in Thai. We checked Japanese, Korean, Vietnamese and Chinese on 12 replies each, for accuracy and not for cost.
+
+<details>
+<summary><b>Results for the simpler mode, with shorter replies</b></summary>
+<br>
+
+An earlier test, with the same projects and five runs on each side:
+
+| Change with shorter replies | Cost | Output tokens | Thai in replies | Time | Checks passed |
+|---|--:|--:|--:|--:|--:|
+| **Opus 5.6**, Python | −13% | −20% | −26% | −18% | 50/50 on both sides |
+| **Opus 5.6**, JavaScript | −15% * | −23% | −30% | −16% * | 40/40 on both sides |
+| **Haiku 5.5**, Python | −7% | −11% | −19% | −6% | 50/50 on both sides |
+| **Haiku 5.5**, JavaScript | −4% | −11% | −21% | −9% | 40/40 on both sides |
+
+<sub>* Without two of the five runs that had no skill: they started with an empty prompt cache, which made them slower and about $0.20 dearer. Counting them, cost fell 26% and time 18%.</sub>
+
+On Haiku, "answer briefly" saves more than this mode: −31% output tokens in the Python project. The rules of this mode take 454 tokens, once per session.
+
+<img src="assets/reply.png" alt="Two real Thai replies to one request. Without OpenNative: 547 Thai characters, with a table that repeats the request. With shorter replies: 339 characters, with the same two warnings." width="100%">
+
+</details>
+
+## Commands
+
+| Command | |
+|---|---|
+| `/original` | Show the English Claude wrote, and switch back |
+| `/opennative both` | Translate your prompts into English too. It stays on for new sessions |
+| `/opennative on` | Use the interpreter even where it saves little, and translate replies only |
+| `/opennative off` | Turn everything off for this session |
+| `/opennative compile [file]` | Build an English CLAUDE.md, AGENTS.md or rules file |
+| `/opennative tax` | Show the token tax in your own sessions |
 
 <table>
   <tr>
     <td width="50%" valign="top">
       <img src="assets/compile.png" alt="Part of a Thai CLAUDE.md of 1,195 tokens and its English build of 682 tokens">
       <p><b><code>/opennative compile</code></b><br>
-      Your CLAUDE.md loads in every session. Keep writing it in your language, and let the agent read an English build. In this <a href="examples/compile">example</a> the whole file is 43% smaller.</p>
+      Your CLAUDE.md loads in every session. Keep writing it in your language, and let the agent read an English build. In this <a href="examples/compile">example</a> the whole file is 43% smaller. A script refuses the build if any code, path, number or URL is missing, and OpenNative tells you when the source has changed since.</p>
     </td>
     <td width="50%" valign="top">
       <img src="assets/tax.png" alt="Terminal output of /opennative tax for one test session">
@@ -87,66 +196,6 @@ The table that repeated the request is gone. The two warnings, about phone numbe
     </td>
   </tr>
 </table>
-
-| What | In which language |
-|---|---|
-| **Replies to you** | Yours, with the result first |
-| **Plans, notes, subagent prompts** | English |
-| **UI text and messages in your product** | Unchanged. A button that must say `"ยืนยันรับเงิน"` still says it |
-| **Names, paths, commands, errors, numbers** | Copied exactly |
-| **Code comments and commits** | Whatever your repo already uses |
-
-`compile` is checked by a script: it refuses the English build if any code, path, number or URL is missing. When you change the source later, OpenNative tells you at the start of the next session. AGENTS.md and rules files work too.
-
-| Command | |
-|---|---|
-| `/opennative` | Turn it on yourself, for example in Spanish or French, which it doesn't detect |
-| `/opennative off` | Turn it off for this session |
-| `/opennative compile [file]` | Build an English CLAUDE.md, AGENTS.md or rules file |
-| `/opennative tax` | Show the token tax in your own sessions |
-
-## Results
-
-Two Thai coding sessions in Claude Code, each run five times with OpenNative and five times without. One is a JavaScript project with 7 prompts, which we also used while writing the skill. The other is a Python project with 6 prompts, written afterwards and never used to change it. A script checked the finished code.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/result-dark.svg">
-    <img src="assets/result-light.svg" width="100%" alt="Python session on Claude Opus: cost down 13% from $0.54 to $0.47, output tokens down 20% from 11,660 to 9,300, time down 18% from 94 to 77 seconds. Checks passed: 50 of 50 on both sides.">
-  </picture>
-</p>
-
-<p align="center"><sub>The Python session on Claude Opus 5.6</sub></p>
-
-| Change with OpenNative | Cost | Output tokens | Thai in replies | Time | Checks passed |
-|---|--:|--:|--:|--:|--:|
-| **Opus 5.6**, Python | **−13%** | **−20%** | **−26%** | **−18%** | 50/50 on both sides |
-| **Opus 5.6**, JavaScript | **−15%** * | **−23%** | **−30%** | **−16%** * | 40/40 on both sides |
-| **Haiku 5.5**, Python | −7% | −11% | −19% | −6% | 50/50 on both sides |
-| **Haiku 5.5**, JavaScript | −4% | −11% | −21% | −9% | 40/40 on both sides |
-
-<sub>* Without two of the five runs that had no skill: they started with an empty prompt cache, which made them slower and about $0.20 dearer. Counting them, cost fell 26% and time 18%. An earlier version of this page showed those figures.</sub>
-
-Almost all of the saving comes from shorter replies. Claude already did its work in English: without the skill, its tool calls held 102 to 240 Thai characters per session, against more than 5,000 in the replies.
-
-On Opus, every run with OpenNative cost less and wrote fewer tokens than every run without it, in both sessions.
-
-**Can't I just ask for short answers?**
-
-You can, and it saves as much. We tested a one-line instruction, `ตอบสั้นๆ กระชับ เป็นภาษาไทย` ("answer briefly, to the point, in Thai"). It passed the same checks. On the JavaScript project we ran it later the same day, not side by side:
-
-| Fewer output tokens | OpenNative | "Answer briefly" |
-|---|--:|--:|
-| Opus 5.6, Python | −20% | −20% |
-| Opus 5.6, JavaScript | −23% | −22% |
-| Haiku 5.5, Python | −11% | **−31%** |
-
-What OpenNative adds is the rest: it switches itself on, and it comes with `compile` and `tax`. It also holds back less when you want detail. Asked on Opus for a step-by-step lesson, it wrote 1,386 Thai characters. The one-line instruction gave 1,191, and Claude alone 1,524.
-
-**What these numbers don't show**
-
-- **Short jobs.** The rules take 423 tokens once per session. For a single short prompt that can cost more than it saves.
-- **Your project.** These are two small projects, in Thai, on two models. You can [run them yourself](#measure-it-yourself).
 
 ## The token tax
 
@@ -178,50 +227,38 @@ Claude Opus 5.6, Sonnet 5.6 and Haiku 5.5 gave the same counts. Data for all 12 
 
 </details>
 
-## How it works
-
-```mermaid
-flowchart LR
-  P["Your prompt<br/>in your language"] --> H{"Hook: one of<br/>11 languages?"}
-  H -->|no| Z["Loads nothing"]
-  H -->|"yes, first time"| R["Adds the rules<br/>423 tokens, once"]
-  R --> W["Agent works<br/>in English"]
-  S["CLAUDE.th.md<br/>you edit this"] -->|"/opennative compile"| B["CLAUDE.md<br/>in English"]
-  B --> W
-  W --> C["Your code<br/>names and UI text unchanged"]
-  W --> A["Short reply<br/>in your language"]
-```
-
-The skill is one [SKILL.md](skills/opennative/SKILL.md) and one [script](skills/opennative/scripts/opennative.mjs), with a small [hook](hooks/opennative.mjs) that switches it on. There is no server and no account.
-
 ## Questions
 
-**Why not translate my prompt before it is sent?**<br>
-Prompts are the small part: in our test session they held 800 Thai characters, and the replies held 5,551. So OpenNative works on the replies, and on files that load every session.
+**Why aren't my prompts translated by default?**<br>
+Because there is little to save and more to lose. In our test projects it saved 300 to 480 tokens per session. And when a small model translates a request, a condition can get lost, which costs more than those tokens. With `/opennative both`, prompts with several lines or with wording that has to stay exact still go out as typed.
 
-**Is it worth it for Chinese or Japanese?**<br>
-Less so on Claude, where they cost about 1.2x. You still get the shorter replies.
+**Does my text go to another company?**<br>
+No. Claude Haiku translates it, through the same Claude Code login as the rest of your session.
 
 **Will my UI text turn into English?**<br>
 No. Text that ships in your product stays in its language. The benchmark checks this with exact Thai error messages.
 
-**What does it add to my context?**<br>
-423 tokens, once per session, and only after your first non-English prompt. It loads again if the conversation is compacted. The skill's short description is always listed, as with any skill.
+**What happens to old conversations if I uninstall it?**<br>
+They stay complete, and you see Claude's replies in English.
+
+**Is there anything similar?**<br>
+Yes. [Fanyi](https://github.com/JrCx7scC/claude-code-fanyi) shows a translation under Claude's English, using a translation service you choose. [claude-ts](https://github.com/BoxBy/claude-ts) translates the traffic between Claude Code and the API. OpenNative needs no extra service, shows only your language, and checks every paragraph.
 
 ## Measure it yourself
 
 ```bash
 npm test                                      # needs only Node 20 or later
+npm run test:plugin                           # the interpreter inside Claude Code, no login needed
 pip install tokenizers tiktoken regex
 python benchmarks/token_tax.py                # token counts per language and model
-python benchmarks/ab.py --session session-2   # the A/B test: 15 real sessions on your plan
+python benchmarks/ab.py --session session-2   # the A/B test: 20 real sessions on your plan
 ```
 
 The numbers and charts on this page come from [`benchmarks/results`](benchmarks/results), including the full replies from both sides.
 
 ## Contributing
 
-Useful things to send: results from an A/B run in your language, a rule that got lost in `compile`, a language it should detect, or how it behaves in Codex or Cursor. [Open an issue](https://github.com/Kanompung1988/OpenNative/issues) or a pull request.
+Useful things to send: a sentence the interpreter got wrong, with its English from `/original`, results from an A/B run in your language, or how it behaves in the VS Code panel, Codex or Cursor. [Open an issue](https://github.com/Kanompung1988/OpenNative/issues) or a pull request.
 
 ## License
 
