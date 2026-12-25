@@ -1,40 +1,48 @@
-"""A/B test: one Thai coding session in Claude Code, with and without OpenNative.
+"""A/B test: a Thai coding session in Claude Code, with and without OpenNative.
 
-The session is seven prompts in a small project (session/prompts.txt): questions, bug fixes, a feature
-and a summary. Every run gets a fresh folder and a fresh session with your own settings switched off.
-A script, not a model, decides whether the work is correct. Tokens and cost are what Claude Code reports.
+Two sessions, each a small project with a list of prompts:
+  session    JavaScript, 7 prompts. The skill was tuned on this one.
+  session-2  Python, 6 prompts. Written after the skill was finished, and never used to change it.
+The third arm, "brief", has no skill, only the instruction people would try first: answer briefly.
+Every run gets a fresh folder and a fresh session with your own settings switched off. A script, not a
+model, decides whether the work is correct. Tokens and cost are what Claude Code reports.
 
-    python benchmarks/ab.py --model opus --runs 5       # real usage: 10 sessions, about 5 minutes
+    python benchmarks/ab.py --session session-2 --runs 5    # real usage: 15 sessions, about 5 minutes
 """
 import argparse, concurrent.futures as cf, datetime, json, os, pathlib, re, shutil, statistics as st
 import subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
-SESSION = HERE / "session"
-PROMPTS = [p.strip() for p in (SESSION / "prompts.txt").read_text("utf-8").split("\n---\n")]
+BRIEF = "ตอบสั้นๆ กระชับ เป็นภาษาไทย"
 THAI = re.compile(r"[\u0E00-\u0E7F]")
 LOCAL_PATH = re.compile(r"(?:[A-Za-z]:[\\/]|/)(?:Users|home|tmp|var|private)[\\/](?:[^\s`'\")\]]*[\\/])?")
-ARMS = ["baseline", "opennative"]
+ARMS = ["baseline", "brief", "opennative"]
 
 
 def run(job):
-    arm, model, i = job
+    arm, i, a = job
+    session = HERE / a.session
+    prompts = [p.strip() for p in (session / "prompts.txt").read_text("utf-8").split("\n---\n")]
+    check = next(session.glob("check.*"))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         tmp = pathlib.Path(tmp)
         work = tmp / "app"
-        shutil.copytree(SESSION / "files", work)
-        cmd = [shutil.which("claude"), "-p", "--model", model, "--verbose",
+        shutil.copytree(session / "files", work)
+        cmd = [shutil.which("claude"), "-p", "--model", a.model, "--verbose",
                "--input-format", "stream-json", "--output-format", "stream-json",
                "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence",
                "--permission-mode", "acceptEdits",
-               "--allowedTools", "Bash(node *)", "Bash(cd *)", "Bash(ls *)", "Bash(cat *)", "PowerShell(node *)"]
+               "--allowedTools", "Bash(node *)", "Bash(python *)", "Bash(cd *)", "Bash(ls *)", "Bash(cat *)",
+               "PowerShell(node *)", "PowerShell(python *)"]
         if arm == "opennative":
-            cmd += ["--plugin-dir", str(HERE.parent)]
+            cmd += ["--plugin-dir", a.plugin_dir]
+        if arm == "brief":
+            cmd += ["--append-system-prompt", BRIEF]
         started = time.time()
         turns, thai_hidden = [], 0
         with open(tmp / "stderr.txt", "wb") as err:
             proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, cwd=work)
-            for prompt in PROMPTS:
+            for prompt in prompts:
                 message = {"type": "user", "message": {"role": "user", "content": prompt}}
                 proc.stdin.write(json.dumps(message).encode() + b"\n")
                 proc.stdin.flush()
@@ -49,12 +57,12 @@ def run(job):
                         break
             proc.stdin.close()
             proc.wait(timeout=60)
-        if len(turns) != len(PROMPTS):
+        if len(turns) != len(prompts):
             raise RuntimeError(f"{arm} run {i} ended after {len(turns)} prompts: {(tmp / 'stderr.txt').read_text('utf-8', 'replace')[-500:]}")
         # Results are published, so keep local paths out of them.
         replies = [LOCAL_PATH.sub("<temp>/", t.get("result") or "") for t in turns]
         (tmp / "replies.json").write_text(json.dumps(replies), "utf-8")
-        checks = subprocess.run(["node", str(SESSION / "check.mjs"), str(tmp / "replies.json")], cwd=work,
+        checks = subprocess.run([sys.executable if check.suffix == ".py" else "node", str(check), str(tmp / "replies.json")], cwd=work,
                                 capture_output=True, timeout=60).stdout.decode("utf-8").splitlines()
     used = lambda k: sum(t["usage"][k] for t in turns)
     return {
@@ -74,32 +82,35 @@ def run(job):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--session", default="session", choices=["session", "session-2"])
+    ap.add_argument("--arms", nargs="+", default=ARMS, choices=ARMS)
+    ap.add_argument("--plugin-dir", default=str(HERE.parent), help="the copy of the plugin to test")
     ap.add_argument("--model", default="opus")
     ap.add_argument("--runs", type=int, default=5)
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--out", default="")
     a = ap.parse_args()
     with cf.ThreadPoolExecutor(a.jobs) as ex:
-        rows = list(ex.map(run, [(arm, a.model, i) for i in range(a.runs) for arm in ARMS]))
+        rows = list(ex.map(run, [(arm, i, a) for i in range(a.runs) for arm in a.arms]))
 
     keys = ["cost_usd", "output_tokens", "input_tokens", "reply_thai_chars", "tool_thai_chars", "seconds"]
     pick = lambda arm, k: [r[k] for r in rows if r["arm"] == arm]
     summary = {arm: {"checks_passed": sum(pick(arm, "passed")), "checks": sum(pick(arm, "checks")),
                      **{k: {"mean": round(st.mean(pick(arm, k)), 4), "min": min(pick(arm, k)), "max": max(pick(arm, k))}
-                        for k in keys}} for arm in ARMS}
-    print(f"{a.model}, {a.runs} sessions per arm, {len(PROMPTS)} prompts each\n")
-    print(f"{'mean per session':20}{'baseline':>24}{'opennative':>24}{'change':>9}")
-    print(f"{'checks passed':20}" + "".join(f"{summary[x]['checks_passed']}/{summary[x]['checks']}".rjust(24) for x in ARMS))
+                        for k in keys}} for arm in a.arms}
+    print(f"{a.session}, {a.model}, {a.runs} sessions per arm. Mean, lowest-highest, change from {a.arms[0]}\n")
+    print(f"{'':18}" + "".join(f"{x:>32}" for x in a.arms))
+    print(f"{'checks passed':18}" + "".join(f"{summary[x]['checks_passed']}/{summary[x]['checks']}".rjust(32) for x in a.arms))
     for k in keys:
-        cells = [f"{s['mean']:,.4g} ({s['min']:,.4g}-{s['max']:,.4g})" for s in (summary[x][k] for x in ARMS)]
-        b, o = (summary[x][k]["mean"] for x in ARMS)
-        print(f"{k:20}{cells[0]:>24}{cells[1]:>24}{(o - b) / b if b else 0:>+9.0%}")
+        base = summary[a.arms[0]][k]["mean"]
+        cell = lambda s: f"{s['mean']:,.4g} ({s['min']:,.4g}-{s['max']:,.4g}) {(s['mean'] / base - 1) if base else 0:+.0%}"
+        print(f"{k:18}" + "".join(f"{cell(summary[x][k]):>32}" for x in a.arms))
     for r in rows:
         for f in r["failures"]:
             print(r["arm"], r["run"], f)
     if a.out:
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-        pathlib.Path(a.out).write_text(json.dumps({"date": datetime.date.today().isoformat(), "model": a.model,
+        pathlib.Path(a.out).write_text(json.dumps({"date": datetime.date.today().isoformat(), "session": a.session, "model": a.model,
             "runs": a.runs, "summary": summary, "rows": rows}, ensure_ascii=False, indent=1) + "\n", "utf-8")
 
 

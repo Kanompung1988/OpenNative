@@ -76,7 +76,7 @@ def icon(t):
 
 def main():
     tax = json.loads((RESULTS / "token-tax.json").read_text("utf-8"))
-    ab = json.loads((RESULTS / "session-opus.json").read_text("utf-8"))
+    ab = json.loads((RESULTS / "session-2-opus.json").read_text("utf-8"))
     out = ROOT / "assets"
     out.mkdir(exist_ok=True)
     for name, t in THEMES.items():

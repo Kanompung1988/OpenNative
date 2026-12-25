@@ -11,6 +11,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (f) => readFileSync(join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
 const tax = JSON.parse(read('benchmarks/results/token-tax.json'));
 const ab = JSON.parse(read('benchmarks/results/session-opus.json'));
+const ab2 = JSON.parse(read('benchmarks/results/session-2-opus.json'));
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && existsSync(p));
 if (!CHROME) throw new Error('Chrome not found. Set CHROME to its path.');
@@ -79,6 +80,37 @@ h1 span{display:block;color:#ffe3cf}
 <p class="foot" style="left:88px">${t.foot}</p>` };
 }
 
+/** One picture for a social post, 4:5. */
+function post() {
+  const { en, th } = tax.example;
+  // The drop in each of the two test sessions, smaller first.
+  const drop = (k) => [...new Set([ab, ab2].map(({ summary: s }) => Math.round((1 - s.opennative[k].mean / s.baseline[k].mean) * 100)).sort((a, b) => a - b))].join('–') + '%';
+  const stats = [[drop('cost_usd'), 'ค่าใช้จ่ายลดลง'], [drop('output_tokens'), 'output token ลดลง'], [drop('seconds'), 'เวลาลดลง']];
+  return { name: 'post-th', w: 1080, h: 1350, scale: 2, html: `<style>
+body{color:#fff;background:radial-gradient(900px 620px at 0 -6%,rgba(255,214,170,.5),transparent 62%),radial-gradient(900px 700px at 106% 104%,rgba(60,20,60,.6),transparent 62%),linear-gradient(150deg,#ee6a26 0%,#d2461a 52%,#9c2c1c 100%)}
+.arc{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.16)}
+.lock{position:absolute;left:72px;top:66px;display:flex;align-items:center;gap:20px;font-size:42px;font-weight:800;letter-spacing:-.02em}.mark{width:72px;height:72px;border-radius:19px;padding:14px;gap:5px}
+.free{position:absolute;right:72px;top:80px;font-size:24px;font-weight:700;border-radius:999px;padding:9px 24px;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.42)}
+h1{position:absolute;left:68px;top:172px;font-size:104px;line-height:1.26;font-weight:800;letter-spacing:-.015em;white-space:nowrap}h1 span{display:block;color:#ffe3cf}
+.sub{position:absolute;left:72px;top:446px;font-size:31px;line-height:1.5;font-weight:600}
+.say{position:absolute;color:var(--ink);background:#fff;border-radius:34px;padding:28px 36px 24px;box-shadow:0 34px 60px rgba(70,15,5,.36)}
+.say p{font-size:29px;line-height:1.4;font-weight:600;margin-bottom:18px;white-space:nowrap}.sq{gap:8px}.sq i{width:26px;height:26px;border-radius:8px}
+.say small{display:block;margin-top:14px;font-size:24px;font-weight:700;color:var(--dim)}.say small b{font-size:52px;line-height:1;font-weight:800;letter-spacing:-.03em;margin-right:10px}
+.one{left:58px;top:548px;width:782px;transform:rotate(-1.4deg);border-bottom-left-radius:8px}.one small b{color:var(--orange)}.two p{font-size:25.5px;letter-spacing:-.012em}
+.two{right:56px;top:846px;width:800px;transform:rotate(1deg);border-bottom-right-radius:8px}.two small b{color:var(--blue)}
+.stats{position:absolute;left:72px;right:72px;top:1092px;display:grid;grid-template-columns:1.12fr 1.12fr .7fr}.stats b{display:block;font-size:70px;line-height:1.1;font-weight:800;letter-spacing:-.04em}.stats span{font-size:27px;font-weight:600;color:#ffe3cf}
+.note{position:absolute;left:72px;top:1228px;font-size:20px;font-weight:500;color:rgba(255,255,255,.88)}
+.foot{position:absolute;left:72px;bottom:38px}.foot b{font-size:27px;font-weight:700}
+</style><span class="arc" style="width:1100px;height:1100px;right:-470px;top:-420px"></span><span class="arc" style="width:760px;height:760px;right:-250px;top:-170px;opacity:.6"></span>
+<div class="lock"><span class="mark">${'<i></i>'.repeat(11)}</span>OpenNative</div><span class="free">ฟรี · Open source</span>
+<h1>พิมพ์ไทยเหมือนเดิม<span>ใช้ token น้อยลง</span></h1><p class="sub">Skill สำหรับ Claude Code ติดตั้ง 2 บรรทัด แล้วเปิดเองเมื่อพิมพ์ไทย</p>
+<div class="say one"><p>${esc(th.text)}</p>${squares(th.tokens, 'o')}<small><b>${th.tokens}</b>tokens ภาษาไทย</small></div>
+<div class="say two"><p>${esc(en.text)}</p>${squares(en.tokens, 'b')}<small><b>${en.tokens}</b>tokens ภาษาอังกฤษ</small></div>
+<div class="stats">${stats.map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join('')}</div>
+<p class="note">เทียบใช้กับไม่ใช้ skill ใน 2 ชุดทดสอบ ชุดละ ${ab.runs} รอบต่อฝั่ง บน Claude Opus 5.6 โค้ดผ่านการตรวจเท่ากัน</p>
+<p class="foot"><b>github.com/Kanompung1988/OpenNative</b></p>` };
+}
+
 /** The median reply to one benchmark prompt from each side, word for word. */
 function replies(lang) {
   const PROMPT = 4;
@@ -122,13 +154,13 @@ function taxReport() {
 </style><div class="term"><div class="dots"><i></i><i></i><i></i></div><p class="cmd mono"><b>&gt;</b> /opennative tax</p><pre>${lines.map(paint).join('\n')}</pre></div>` };
 }
 
-const pages = [banner('en'), banner('th'), replies('en'), replies('th'), compile('en'), compile('th'), ...(existsSync(join(ROOT, 'assets/src/tax-example.txt')) ? [taxReport()] : [])];
+const pages = [banner('en'), banner('th'), post(), replies('en'), replies('th'), compile('en'), compile('th'), ...(existsSync(join(ROOT, 'assets/src/tax-example.txt')) ? [taxReport()] : [])];
 const only = process.argv.slice(2);
 const tmp = mkdtempSync(join(tmpdir(), 'opennative-img-'));
 const chrome = (...args) => spawnSync(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--user-data-dir=${join(tmp, 'profile')}`, '--virtual-time-budget=8000', ...args], { encoding: 'utf8', timeout: 60000 });
 for (const p of pages.filter((x) => !only.length || only.includes(x.name))) {
   const file = join(tmp, `${p.name}.html`), url = pathToFileURL(file).href;
-  const page = (h) => `${BASE}<style>html,body{width:${p.w}px;height:${h}px}</style>${p.html}`.replace('<style>html', `<body class="${p.name.startsWith('banner') ? '' : 'sheet'}"><style>html`);
+  const page = (h) => `${BASE}<style>html,body{width:${p.w}px;height:${h}px}</style>${p.html}`.replace('<style>html', `<body class="${/^(banner|post)/.test(p.name) ? '' : 'sheet'}"><style>html`);
   let h = p.h;
   if (p.fit) {
     writeFileSync(file, `${page('auto').replace(/heightauto|height:autopx/, 'height:auto')}<script>document.fonts.ready.then(()=>{document.title=Math.ceil(document.body.getBoundingClientRect().height)})</script>`);
