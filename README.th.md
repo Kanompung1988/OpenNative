@@ -1,24 +1,42 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
-    <img src="assets/hero-light.svg" width="900" alt="กฎข้อเดียวกันบน Claude ใช้ 18 token ในภาษาอังกฤษ และ 49 token ในภาษาไทย">
-  </picture>
+  <a href="#ติดตั้ง"><img src="assets/banner-th.png" alt="OpenNative พิมพ์ไทยเหมือนเดิม ใช้ token น้อยลง กฎข้อเดียวกันใช้ 49 token ในภาษาไทย และ 18 token ในภาษาอังกฤษบน Claude" width="100%"></a>
 </p>
 
-<h1 align="center">OpenNative</h1>
+<h3 align="center">สั่งงาน AI เป็นภาษาไทยได้เหมือนเดิม</h3>
 
 <p align="center">
-  <b>สั่งงาน AI เป็นภาษาไทยเหมือนเดิม แต่ไม่ต้องจ่าย token เพิ่มในส่วนที่คุณไม่ได้อ่าน</b><br>
-  Agent skill สำหรับ Claude Code, Codex, Cursor และตัวอื่นๆ
+  บน Claude ข้อความภาษาไทยใช้ token ราว 2.7 เท่าของภาษาอังกฤษ OpenNative ยังตอบเป็นภาษาไทยเหมือนเดิม<br>
+  แต่กระชับขึ้น และย้ายส่วนที่คุณไม่ได้อ่านไปเป็นภาษาอังกฤษ
 </p>
 
 <p align="center">
-  <a href="https://github.com/Kanompung1988/OpenNative/actions/workflows/test.yml"><img src="https://github.com/Kanompung1988/OpenNative/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-257de0" alt="MIT license"></a>
-  <img src="https://img.shields.io/badge/dependencies-0-257de0" alt="No dependencies">
+  <a href="#ติดตั้ง"><img alt="ติดตั้ง 2 บรรทัด" src="https://img.shields.io/badge/install-2%20lines-D2461A?style=for-the-badge"></a>
+  <a href="README.md"><img alt="Read in English" src="https://img.shields.io/badge/read%20in-English-257DE0?style=for-the-badge"></a>
 </p>
 
-<p align="center"><a href="README.md">English</a> · <b>ภาษาไทย</b></p>
+<p align="center">
+  <img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/Kanompung1988/OpenNative/test.yml?branch=main&style=flat-square&label=tests&color=2f8f5b">
+  <img alt="Languages detected: 11" src="https://img.shields.io/badge/auto--detects-11%20languages-257DE0?style=flat-square">
+  <img alt="Dependencies: none" src="https://img.shields.io/badge/dependencies-0-257DE0?style=flat-square">
+  <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude%20Code-plugin-D2461A?style=flat-square">
+  <img alt="Agent skill" src="https://img.shields.io/badge/agent-skill-D2461A?style=flat-square">
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-45566A?style=flat-square">
+</p>
+
+<p align="center">
+  <a href="#ติดตั้ง"><b>ติดตั้ง</b></a> &nbsp;·&nbsp;
+  <a href="#ดูความต่าง"><b>ดูความต่าง</b></a> &nbsp;·&nbsp;
+  <a href="#ทำอะไรให้บ้าง"><b>ทำอะไรให้บ้าง</b></a> &nbsp;·&nbsp;
+  <a href="#ผลทดสอบ"><b>ผลทดสอบ</b></a> &nbsp;·&nbsp;
+  <a href="#token-tax-คืออะไร"><b>Token tax</b></a> &nbsp;·&nbsp;
+  <a href="#ทำงานยังไง"><b>ทำงานยังไง</b></a> &nbsp;·&nbsp;
+  <a href="#คำถามที่น่าจะสงสัย"><b>คำถาม</b></a>
+</p>
+
+> [!NOTE]
+> **คาดหวังอะไรได้** ใน session ภาษาไทยที่เราทดสอบบน Claude Opus ค่าใช้จ่ายลดลง 26% และโค้ดที่ได้ผ่านการตรวจเท่ากัน จะคุ้มเมื่อคุยกันยาว ถ้าสั่งสั้นๆ ครั้งเดียวจบ กฎของ skill เองอาจแพงกว่าที่ประหยัดได้ [ดูผลและข้อจำกัดทั้งหมด](#ผลทดสอบ)
+
+---
 
 ## ติดตั้ง
 
@@ -37,82 +55,92 @@
 npx skills add Kanompung1988/OpenNative
 ```
 
-กลุ่มนี้ไม่มีการเปิดอัตโนมัติ agent จะหยิบ skill มาใช้เองเมื่อเข้ากับงาน หรือจะเรียกชื่อ skill ก็ได้
+| | Claude Code | Codex, Cursor และตัวอื่น |
+|---|---|---|
+| **เปิดเอง** | ใช่ ตั้งแต่คำสั่งแรกที่พิมพ์ใน 11 ภาษาที่รองรับ | เมื่อ agent เห็นว่าเข้ากับงาน หรือเมื่อเรียกชื่อ skill |
+| **คำสั่ง** | `/opennative`, `off`, `compile`, `tax` | บอกเป็นประโยคได้เลย ส่วน `tax` อ่านได้เฉพาะประวัติของ Claude Code |
+| **ทดสอบแล้ว** | ใช้ใน session จริง ผลอยู่ด้านล่าง | ลองแค่การติดตั้ง [ใช้แล้วเป็นยังไงบอกเราได้](https://github.com/Kanompung1988/OpenNative/issues) |
 
-## ได้ผลจริงไหม
+## ดูความต่าง
+
+คำสั่งเดียวกัน โปรเจกต์เดียวกัน บน Claude Opus นี่คือคำตอบที่ยาวระดับกลางของแต่ละฝั่งจากชุดทดสอบ ไม่ได้แก้สักคำ
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/result-dark.svg">
-    <img src="assets/result-light.svg" width="900" alt="บน Claude Opus ค่าใช้จ่ายลด 26% output token ลด 23% เวลาลด 18% ผ่านการตรวจ 40 จาก 40 ข้อ">
-  </picture>
+  <img src="assets/reply-th.png" alt="คำตอบจริงสองแบบต่อคำสั่งเดียวกัน ไม่ใช้ OpenNative ยาว 547 ตัวอักษรไทยและมีตารางที่ทวนคำสั่ง ใช้ OpenNative ยาว 339 ตัวอักษรและยังมีคำเตือนสองข้อเดิม" width="100%">
 </p>
 
-เรารัน session เขียนโค้ดภาษาไทยชุดเดียวกันใน Claude Code แบบมีและไม่มี OpenNative ทั้งหมด 7 คำสั่ง
-มีทั้งถามตอบ แก้บั๊กสองจุด เพิ่ม validation เพิ่มฟีเจอร์ และสรุปงาน แล้วใช้ script ตรวจว่าโค้ดที่ได้ถูกต้อง
-
-| เฉลี่ยต่อ session ฝั่งละ 5 รอบ | Opus 5.6 ไม่ใช้ | Opus 5.6 ใช้ | เปลี่ยนไป | Haiku 5.5 เปลี่ยนไป |
-|---|--:|--:|--:|--:|
-| ค่าใช้จ่าย | $0.72 | $0.54 | **−26%** | −5% |
-| Output token | 13,020 | 10,080 | **−23%** | −11% |
-| ตัวอักษรไทยในคำตอบ | 5,551 | 3,887 | **−30%** | −21% |
-| เวลา | 118 วินาที | 98 วินาที | **−18%** | −9% |
-| ผ่านการตรวจ | 40/40 | 40/40 | เท่ากัน | เท่ากัน |
-
-สิ่งที่ตัวเลขพวกนี้ไม่ได้บอก:
-
-- **คุ้มเมื่อคุยกันยาว** ถ้าสั่งสั้นๆ ครั้งเดียวจบ กฎของ skill เอง (423 token) อาจแพงกว่าที่ประหยัดได้
-- **ส่วนใหญ่ประหยัดได้เพราะคำตอบสั้นลง** โดยยังเก็บคำเตือนและคำถามค้างไว้ครบ เราไม่ได้เทียบกับการสั่งว่า
-  "ตอบสั้นๆ" เฉยๆ
-- ทดสอบกับโปรเจกต์เล็กๆ หนึ่งตัว ภาษาไทย และสองโมเดล ผลของคุณอาจต่างไป [ลองวัดเองได้](#วัดเองได้)
+ตารางที่ทวนคำสั่งหายไป แต่คำเตือนสองข้อ เรื่องเบอร์ที่มีขีดกับการเช็กอีเมลแบบหลวมๆ ยังอยู่ครบ
 
 ## ทำอะไรให้บ้าง
 
-### 1. ทำงานเป็นอังกฤษ ตอบเป็นไทย
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/compile-th.png" alt="บางส่วนของ CLAUDE.md ภาษาไทยขนาด 1,195 token และฉบับภาษาอังกฤษขนาด 682 token">
+      <p><b><code>/opennative compile</code></b><br>
+      CLAUDE.md ถูกโหลดทุก session คุณเขียนเป็นภาษาไทยต่อไปได้ แล้วให้ agent อ่านฉบับภาษาอังกฤษแทน ใน<a href="examples/compile">ตัวอย่างนี้</a>ทั้งไฟล์เล็กลง 43%</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/tax.png" alt="ผลของ /opennative tax จาก session ทดสอบหนึ่งรอบ">
+      <p><b><code>/opennative tax</code></b><br>
+      ดูว่า token ของคุณหมดไปกับข้อความที่ไม่ใช่ภาษาอังกฤษเท่าไร และอยู่ตรงไหนบ้าง อ่านประวัติ Claude Code ในเครื่องคุณเท่านั้น ไม่ส่งข้อมูลออกไปไหน ในภาพคือ session ทดสอบของเรา</p>
+    </td>
+  </tr>
+</table>
 
-แผนงาน โน้ต และคำสั่งที่ส่งให้ subagent จะเขียนเป็นภาษาอังกฤษ ส่วนคำตอบถึงคุณยังเป็นภาษาไทยและขึ้นต้นด้วยผลลัพธ์
-ชื่อตัวแปร path ข้อความ error และข้อความบนหน้าจอจะอยู่ตามที่คุณเขียนทุกตัวอักษร ปุ่มที่ต้องเขียนว่า
-`"ยืนยันรับเงิน"` ก็ยังเขียนแบบนั้น
+| ส่วนไหน | ใช้ภาษาอะไร |
+|---|---|
+| **คำตอบถึงคุณ** | ภาษาไทย ขึ้นต้นด้วยผลลัพธ์ |
+| **แผนงาน โน้ต คำสั่งให้ subagent** | อังกฤษ |
+| **ข้อความบนหน้าจอของโปรดักต์** | ไม่เปลี่ยน ปุ่มที่ต้องเขียนว่า `"ยืนยันรับเงิน"` ก็ยังเขียนแบบนั้น |
+| **ชื่อตัวแปร path คำสั่ง error ตัวเลข** | คัดลอกตรงทุกตัวอักษร |
+| **Comment และ commit** | ตามที่ repo ของคุณใช้อยู่ |
 
-### 2. `/opennative compile` แปลง CLAUDE.md เป็นอังกฤษให้ agent อ่าน
-
-CLAUDE.md ถูกโหลดทุก session ถ้าเขียนเป็นภาษาไทยก็จ่ายส่วนต่างทุกครั้ง
-
-| | คุณแก้ไฟล์นี้ | agent อ่านไฟล์นี้ |
-|---|---|---|
-| ไฟล์ | [`CLAUDE.th.md`](examples/compile/CLAUDE.th.md) | [`CLAUDE.md`](examples/compile/CLAUDE.md) |
-| ขนาดบน Claude | 1,195 token | **682 token (−43%)** |
-
-มี script คอยตรวจ ถ้าโค้ด path ตัวเลข หรือ URL หายไปแม้แต่ตัวเดียวจะไม่ผ่าน และถ้าคุณแก้ไฟล์ต้นฉบับทีหลัง
-OpenNative จะเตือนตอนเปิด session ถัดไป ใช้กับ AGENTS.md และไฟล์ rules ได้ด้วย
-
-### 3. `/opennative tax` ดูว่า token หายไปไหน
-
-อ่านประวัติ Claude Code ของคุณเองย้อนหลัง 30 วัน แล้วบอกว่าใช้ไปกับข้อความที่ไม่ใช่ภาษาอังกฤษเท่าไร
-แยกเป็นคำสั่งของคุณ คำตอบ งานเบื้องหลัง และไฟล์ที่ agent อ่าน ทำงานในเครื่องคุณทั้งหมด ไม่ส่งข้อมูลออกไปไหน
-
-### คำสั่งทั้งหมด
+`compile` มี script คอยตรวจ ถ้าโค้ด path ตัวเลข หรือ URL หายไปแม้แต่ตัวเดียวจะไม่ผ่าน และถ้าคุณแก้ไฟล์ต้นฉบับทีหลัง OpenNative จะเตือนตอนเปิด session ถัดไป ใช้กับ AGENTS.md และไฟล์ rules ได้ด้วย
 
 | คำสั่ง | |
 |---|---|
-| `/opennative` | เปิดใช้ใน session นี้ สำหรับภาษาที่ตรวจจับเองไม่ได้ เช่น สเปนหรือฝรั่งเศส |
+| `/opennative` | เปิดเอง สำหรับภาษาที่ตรวจจับไม่ได้ เช่น สเปนหรือฝรั่งเศส |
 | `/opennative off` | ปิดใน session นี้ |
 | `/opennative compile [ไฟล์]` | สร้าง CLAUDE.md, AGENTS.md หรือไฟล์ rules ฉบับภาษาอังกฤษ |
 | `/opennative tax` | ดู token tax ใน session ของคุณเอง |
 
+## ผลทดสอบ
+
+เรารัน session เขียนโค้ดภาษาไทยชุดเดียวกันใน Claude Code แบบใช้และไม่ใช้ OpenNative ฝั่งละ 5 รอบ รอบละ 7 คำสั่ง มีทั้งถามตอบ แก้บั๊กสองจุด เพิ่ม validation เพิ่มฟีเจอร์ และสรุปงาน แล้วใช้ script ตรวจว่าโค้ดที่ได้ถูกต้อง
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/result-dark.svg">
+    <img src="assets/result-light.svg" width="100%" alt="Claude Opus: ค่าใช้จ่ายลด 26% จาก $0.72 เหลือ $0.54 output token ลด 23% จาก 13,020 เหลือ 10,080 เวลาลด 18% จาก 118 เหลือ 98 วินาที ผ่านการตรวจ 40 จาก 40 ข้อทั้งสองฝั่ง">
+  </picture>
+</p>
+
+| เมื่อใช้ OpenNative | ค่าใช้จ่าย | Output token | ภาษาไทยในคำตอบ | เวลา | ผ่านการตรวจ |
+|---|--:|--:|--:|--:|--:|
+| **Claude Opus 5.6** | **−26%** | **−23%** | **−30%** | **−18%** | 40/40 ทั้งสองฝั่ง |
+| **Claude Haiku 5.5** | −5% | −11% | −21% | −9% | 40/40 ทั้งสองฝั่ง |
+
+**สิ่งที่ตัวเลขพวกนี้ไม่ได้บอก**
+
+- **งานสั้นๆ** กฎของ skill ใช้ 423 token ครั้งเดียวต่อ session ถ้าสั่งครั้งเดียวจบอาจแพงกว่าที่ประหยัดได้
+- **ประหยัดจากตรงไหน** ส่วนใหญ่มาจากคำตอบที่สั้นลง เราไม่ได้เทียบกับการสั่งว่า "ตอบสั้นๆ" เฉยๆ
+- **โปรเจกต์ของคุณ** ชุดนี้เป็นโปรเจกต์เล็กหนึ่งตัว ภาษาไทย และสองโมเดล [ลองวัดเองได้](#วัดเองได้)
+
 ## Token tax คืออะไร
 
-Tokenizer หั่นบางภาษาเป็นชิ้นย่อยมากกว่าภาษาอังกฤษหลายเท่า และเราจ่ายเงินตามจำนวนชิ้น กราฟนี้คือข้อความเดียวกัน
-ที่นักแปลมืออาชีพแปลไว้ นับด้วยโมเดลจริง
+Tokenizer หั่นภาษาส่วนใหญ่เป็นชิ้นย่อยมากกว่าภาษาอังกฤษ และเราจ่ายเงินตามจำนวนชิ้น กราฟนี้คือข้อความเดียวกันที่นักแปลมืออาชีพแปลไว้ นับด้วยโมเดลจริง
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/languages-dark.svg">
-    <img src="assets/languages-light.svg" width="900" alt="จำนวน token เทียบกับภาษาอังกฤษบน Claude: พม่า 5.09 เท่า ลาว 3.70 เขมร 3.27 ไทย 2.73 ฮินดี 2.29 อาหรับ 1.90 เวียดนาม 1.89 เกาหลี 1.62 รัสเซีย 1.41 สเปน 1.41 จีน 1.23 ญี่ปุ่น 1.21">
+    <img src="assets/languages-light.svg" width="100%" alt="จำนวน token เทียบกับภาษาอังกฤษบน Claude: พม่า 5.09 เท่า ลาว 3.70 เขมร 3.27 ไทย 2.73 ฮินดี 2.29 อาหรับ 1.90 เวียดนาม 1.89 เกาหลี 1.62 รัสเซีย 1.41 สเปน 1.41 จีน 1.23 ญี่ปุ่น 1.21">
   </picture>
 </p>
 
-แต่ละโมเดลก็ต่างกันมาก:
+<details>
+<summary><b>แต่ละโมเดลก็ต่างกัน ดูเทียบ 8 โมเดล</b></summary>
+<br>
 
 | เทียบกับภาษาอังกฤษ | ไทย | เวียดนาม | เกาหลี | ฮินดี | ญี่ปุ่น | จีน |
 |---|--:|--:|--:|--:|--:|--:|
@@ -125,22 +153,36 @@ Tokenizer หั่นบางภาษาเป็นชิ้นย่อย�
 | DeepSeek V4.1 Flash | 1.84x | 2.15x | 1.67x | 2.96x | 1.35x | 1.04x |
 | Qwen4 35B | 1.25x | 1.32x | 1.21x | 2.09x | 1.19x | 1.01x |
 
-Claude Opus 5.6, Sonnet 5.6 และ Haiku 5.5 นับได้เท่ากัน ข้อมูลครบทั้ง 12 ภาษาอยู่ใน
-[`token-tax.json`](benchmarks/results/token-tax.json)
+Claude Opus 5.6, Sonnet 5.6 และ Haiku 5.5 นับได้เท่ากัน ข้อมูลครบทั้ง 12 ภาษาอยู่ใน [`token-tax.json`](benchmarks/results/token-tax.json)
+
+</details>
+
+## ทำงานยังไง
+
+```mermaid
+flowchart LR
+  P["คำสั่งของคุณ<br/>ภาษาไทย"] --> H{"Hook เช็กว่าเป็น<br/>1 ใน 11 ภาษาไหม"}
+  H -->|ไม่ใช่| Z["ไม่โหลดอะไร"]
+  H -->|"ใช่ และเป็นครั้งแรก"| R["ใส่กฎเพิ่ม<br/>423 token ครั้งเดียว"]
+  R --> W["Agent ทำงาน<br/>เป็นภาษาอังกฤษ"]
+  S["CLAUDE.th.md<br/>คุณแก้ไฟล์นี้"] -->|"/opennative compile"| B["CLAUDE.md<br/>ภาษาอังกฤษ"]
+  B --> W
+  W --> C["โค้ดของคุณ<br/>ชื่อและข้อความบนจอคงเดิม"]
+  W --> A["คำตอบสั้นๆ<br/>เป็นภาษาไทย"]
+```
+
+ตัว skill มีแค่ [SKILL.md](skills/opennative/SKILL.md) กับ [script](skills/opennative/scripts/opennative.mjs) อย่างละไฟล์ และมี [hook](hooks/opennative.mjs) เล็กๆ คอยเปิดให้ ไม่มี server และไม่ต้องสมัครอะไร
 
 ## คำถามที่น่าจะสงสัย
 
 **ทำไมไม่แปล prompt เป็นอังกฤษก่อนส่ง**<br>
-Hook ของ Claude Code เพิ่มข้อความเข้าไปใน prompt ได้ แต่แทนที่ไม่ได้ และกว่าโมเดลจะได้อ่าน skill ตัว prompt
-ก็ถูกนับ token ไปแล้ว อีกอย่าง prompt เป็นส่วนเล็ก ใน session ที่เราทดสอบ prompt มีตัวอักษรไทย 800 ตัว
-ส่วนคำตอบมี 5,551 ตัว OpenNative เลยเน้นที่คำตอบกับไฟล์ที่โหลดทุก session
+Hook ของ Claude Code เพิ่มข้อความเข้าไปใน prompt ได้ แต่แทนที่ไม่ได้ และกว่าโมเดลจะได้อ่าน skill ตัว prompt ก็ถูกนับ token ไปแล้ว อีกอย่าง prompt เป็นส่วนเล็ก ใน session ที่เราทดสอบ prompt มีตัวอักษรไทย 800 ตัว ส่วนคำตอบมี 5,551 ตัว OpenNative เลยเน้นที่คำตอบกับไฟล์ที่โหลดทุก session
 
 **ข้อความบนหน้าจอจะกลายเป็นอังกฤษไหม**<br>
 ไม่ ข้อความที่อยู่ในตัวโปรดักต์จะอยู่ในภาษาเดิม ชุดทดสอบตรวจเรื่องนี้ด้วยข้อความ error ภาษาไทยแบบตรงทุกตัวอักษร
 
 **กิน context เพิ่มเท่าไร**<br>
-ประมาณ 420 token ครั้งเดียวต่อ session และเฉพาะหลังจากพิมพ์ภาษาอื่นที่ไม่ใช่อังกฤษครั้งแรก ถ้าบทสนทนาถูก compact
-จะโหลดใหม่อีกครั้ง ส่วนคำอธิบายสั้นๆ ของ skill จะอยู่ในรายการเสมอเหมือน skill ทั่วไป
+423 token ครั้งเดียวต่อ session และเฉพาะหลังจากพิมพ์ภาษาอื่นที่ไม่ใช่อังกฤษครั้งแรก ถ้าบทสนทนาถูก compact จะโหลดใหม่อีกครั้ง ส่วนคำอธิบายสั้นๆ ของ skill จะอยู่ในรายการเสมอเหมือน skill ทั่วไป
 
 ## วัดเองได้
 
@@ -155,11 +197,8 @@ python benchmarks/ab.py --model opus --runs 5 # ทดสอบ A/B: รัน 1
 
 ## มาช่วยกันทำ
 
-สิ่งที่ช่วยได้มาก: ผล A/B ในภาษาของคุณ กฎที่หายไปตอน `compile` หรือภาษาที่ควรตรวจจับเพิ่ม
-[เปิด issue](https://github.com/Kanompung1988/OpenNative/issues) หรือส่ง pull request ได้เลย ตัว skill มีแค่
-[SKILL.md](skills/opennative/SKILL.md) กับ [script](skills/opennative/scripts/opennative.mjs) อย่างละไฟล์
+สิ่งที่ช่วยได้มาก: ผล A/B ในภาษาของคุณ กฎที่หายไปตอน `compile` ภาษาที่ควรตรวจจับเพิ่ม หรือผลการใช้ใน Codex กับ Cursor [เปิด issue](https://github.com/Kanompung1988/OpenNative/issues) หรือส่ง pull request ได้เลย
 
 ## License
 
-[MIT](LICENSE) ข้อความที่ใช้นับ token มาจาก [NTREX-128](https://github.com/MicrosoftTranslator/NTREX)
-ของ Microsoft ซึ่งจะดาวน์โหลดตอนรัน benchmark
+[MIT](LICENSE) ข้อความที่ใช้นับ token มาจาก [NTREX-128](https://github.com/MicrosoftTranslator/NTREX) ของ Microsoft ซึ่งจะดาวน์โหลดตอนรัน benchmark

@@ -1,0 +1,13 @@
+OPENNATIVE  token tax, last 30 days, 1 session file
+
+                                                   tokens        tax
+  Your prompts                                        768        487  ██
+  Replies to you                                    6,511      4,126  ████████████████████
+  Hidden work (tool calls, plans, subagents)          327        207  █
+  Files and output the agent read                     172        109  █
+  Total                                             7,778      4,929
+
+  Languages: Thai 100%
+  tokens = spent on non-English text. tax = what the same content in English would have saved.
+  Not all of it is avoidable: it includes UI text and documents you wanted in your language.
+  Estimated from rates measured on Claude. Each text is counted once, not again on every turn.

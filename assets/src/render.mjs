@@ -1,0 +1,141 @@
+// Draws the README pictures from the measured results, so no number in them is typed by hand.
+//   node assets/src/render.mjs [name ...]   needs Chrome, and a connection for the fonts
+// tax-example.txt is the real output of `tax` on one session of the benchmark.
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const read = (f) => readFileSync(join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
+const tax = JSON.parse(read('benchmarks/results/token-tax.json'));
+const ab = JSON.parse(read('benchmarks/results/session-opus.json'));
+const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && existsSync(p));
+if (!CHROME) throw new Error('Chrome not found. Set CHROME to its path.');
+
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const rich = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+const thai = (s) => (s.match(/[\u0E00-\u0E7F]/g) || []).length;
+const squares = (n, cls) => `<div class="sq ${cls}">${'<i></i>'.repeat(n)}</div>`;
+
+/** The small part of Markdown that replies use: paragraphs, lists and tables. */
+function markdown(md) {
+  return md.trim().split(/\n\n+/).map((block) => {
+    const lines = block.split('\n');
+    if (lines.every((l) => l.startsWith('- '))) return `<ul>${lines.map((l) => `<li>${rich(l.slice(2))}</li>`).join('')}</ul>`;
+    if (lines[0].startsWith('|')) {
+      const cells = (l) => l.slice(1, -1).split('|').map((c) => rich(c.trim()));
+      return `<table><tr>${cells(lines[0]).map((c) => `<th>${c}</th>`).join('')}</tr>${lines.slice(2).map((l) => `<tr>${cells(l).map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+    }
+    return `<p>${lines.map(rich).join('<br>')}</p>`;
+  }).join('');
+}
+
+const BASE = `<!doctype html><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=block">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--ink:#16181d;--dim:#5d6470;--line:#e6e2dd;--orange:#ea5a1f;--blue:#257de0;--paper:#fff;--wash:#f7f3ee}
+body{position:relative;overflow:hidden;font-family:"Plus Jakarta Sans","Anuphan",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+code,pre,.mono{font-family:"JetBrains Mono","Anuphan",monospace}
+.sq{display:flex;flex-wrap:wrap;gap:6px}.sq i{width:20px;height:20px;border-radius:6px}
+.sq.o i{background:var(--orange)}.sq.b i{background:var(--blue)}
+.mark{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#fff;border-radius:16px;padding:12px;width:62px;height:62px;align-content:center}
+.mark i{aspect-ratio:1;border-radius:2.5px;background:var(--orange)}.mark i:nth-child(n+9){background:var(--blue)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:24px;box-shadow:0 18px 40px rgba(60,30,10,.08)}
+.sheet{background:radial-gradient(700px 420px at 0 0,#ffe9dc,transparent 60%),radial-gradient(700px 420px at 100% 100%,#dfecfc,transparent 60%),var(--wash)}
+</style>`;
+
+function banner(lang) {
+  const t = {
+    en: { a: 'Your language.', b: 'Fewer tokens.', size: 84, sub: 'An agent skill that replies in your language, and works in English where you don’t read.', chips: ['Switches itself on', 'No dependencies', 'Open source'], foot: 'Claude Code plugin · also installs in Codex and Cursor' },
+    th: { a: 'พิมพ์ไทยเหมือนเดิม', b: 'ใช้ token น้อยลง', size: 74, sub: 'Agent skill ที่ตอบเป็นภาษาไทย และทำงานเป็นอังกฤษในส่วนที่คุณไม่ได้อ่าน', chips: ['เปิดเองอัตโนมัติ', 'ไม่มี dependency', 'Open source'], foot: 'Plugin สำหรับ Claude Code · ติดตั้งใน Codex และ Cursor ได้ด้วย' },
+  }[lang];
+  const { en, th } = tax.example;
+  return { name: lang === 'en' ? 'banner' : 'banner-th', w: 1280, h: 640, scale: 1.25, html: `<style>
+body{color:#fff;background:radial-gradient(760px 520px at 4% -10%,rgba(255,214,170,.45),transparent 62%),radial-gradient(720px 560px at 104% 112%,rgba(60,20,60,.55),transparent 62%),linear-gradient(128deg,#ee6a26 0%,#d2461a 52%,#9c2c1c 100%)}
+.arc{position:absolute;border-radius:50%;border:1.5px solid rgba(255,255,255,.17)}
+.lock{position:absolute;left:88px;top:78px;display:flex;align-items:center;gap:18px;font-size:36px;font-weight:800;letter-spacing:-.02em}
+h1{position:absolute;left:85px;top:172px;font-size:${t.size}px;line-height:${lang === 'en' ? 1.06 : 1.3};font-weight:800;letter-spacing:${lang === 'en' ? '-.035em' : '-.01em'};white-space:nowrap}
+h1 span{display:block;color:#ffe3cf}
+.sub{position:absolute;left:88px;top:${lang === 'en' ? 378 : 388}px;width:570px;font-size:24px;line-height:1.5;font-weight:500}
+.chips{position:absolute;left:88px;top:490px;display:flex;gap:12px}
+.chip{border-radius:999px;padding:9px 18px;font-size:17px;font-weight:600;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.38);white-space:nowrap}
+.chip b{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ffe3cf;margin-right:9px;vertical-align:2px}
+.foot{position:absolute;bottom:34px;font-size:15px;font-weight:600;color:rgba(255,255,255,.9)}
+.say{position:absolute;color:var(--ink);background:#fff;border-radius:28px;padding:26px 28px;box-shadow:0 30px 50px rgba(70,15,5,.34)}
+.say p{font-size:20px;line-height:1.45;font-weight:600;margin-bottom:16px}
+.say small{display:block;margin-top:15px;font-size:16px;font-weight:700;color:var(--dim)}.say small b{font-size:30px;font-weight:800;letter-spacing:-.02em;margin-right:7px}
+.one{right:92px;top:84px;width:402px;transform:rotate(-2deg);border-bottom-left-radius:6px}.one small b{color:var(--orange)}
+.two{right:60px;top:378px;width:352px;transform:rotate(1.6deg);border-bottom-right-radius:6px}.two small b{color:var(--blue)}
+</style><span class="arc" style="width:880px;height:880px;right:-330px;top:-330px"></span><span class="arc" style="width:620px;height:620px;right:-170px;top:-120px;opacity:.6"></span>
+<div class="lock"><span class="mark">${'<i></i>'.repeat(11)}</span>OpenNative</div>
+<h1>${t.a}<span>${t.b}</span></h1><p class="sub">${t.sub}</p>
+<div class="chips">${t.chips.map((c) => `<span class="chip"><b></b>${c}</span>`).join('')}</div>
+<div class="say one"><p>${esc(th.text)}</p>${squares(th.tokens, 'o')}<small><b>${th.tokens}</b>tokens</small></div>
+<div class="say two"><p>${esc(en.text)}</p>${squares(en.tokens, 'b')}<small><b>${en.tokens}</b>tokens</small></div>
+<p class="foot" style="left:88px">${t.foot}</p>` };
+}
+
+/** The median reply to one benchmark prompt from each side, word for word. */
+function replies(lang) {
+  const PROMPT = 4;
+  const median = (arm) => ab.rows.filter((r) => r.arm === arm).map((r) => r.replies[PROMPT]).sort((a, b) => thai(a) - thai(b))[2];
+  const without = median('baseline'), used = median('opennative');
+  const prompt = read('benchmarks/session/prompts.txt').split('\n---\n')[PROMPT].split('\n')[0];
+  const t = lang === 'en' ? { a: 'Without OpenNative', b: 'With OpenNative', n: 'Thai characters', ask: 'The request', all: 'fewer Thai characters in replies,<br>on average over the whole session' } : { a: 'ไม่ใช้ OpenNative', b: 'ใช้ OpenNative', n: 'ตัวอักษรไทย', ask: 'คำสั่ง', all: 'ตัวอักษรไทยในคำตอบลดลงเท่านี้<br>เมื่อเฉลี่ยทั้ง session' };
+  const change = Math.round((1 - ab.summary.opennative.reply_thai_chars.mean / ab.summary.baseline.reply_thai_chars.mean) * 100);
+  const side = (title, md, cls) => `<div class="card ${cls}"><header><h2>${title}</h2><span><b>${thai(md)}</b> ${t.n}</span></header><div class="md">${markdown(md)}</div></div>`;
+  return { name: lang === 'en' ? 'reply' : 'reply-th', w: 1280, h: 860, fit: true, html: `<style>
+body{padding:36px 40px 44px}.ask{display:flex;gap:16px;align-items:baseline;margin:0 4px 24px;font-size:18px;font-weight:600}.ask b{color:var(--dim);font-size:15px;white-space:nowrap}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+.card{padding:26px 30px 30px}header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:18px}
+h2{font-size:23px;font-weight:800;letter-spacing:-.02em}header span{font-size:15px;font-weight:600;color:var(--dim)}header span b{font-size:25px;font-weight:800;color:var(--ink)}
+.all{display:flex;align-items:center;gap:22px;margin:34px 8px 0;font-size:18px;line-height:1.5;font-weight:600;color:var(--dim)}.all b{font-size:66px;line-height:1;font-weight:800;letter-spacing:-.04em;color:#c9440f}
+.on{border:2px solid var(--orange)}.on header span b,.on h2{color:#c9440f}
+.md{font-family:"Anuphan",sans-serif;font-size:16.5px;line-height:1.65}.md>*+*{margin-top:14px}.md ul{padding-left:20px}.md li+li{margin-top:7px}
+.md code{font-size:.84em;background:#f3efea;border-radius:5px;padding:2px 6px}.md table{border-collapse:collapse;width:100%;font-size:15px}.md td,.md th{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+</style><p class="ask"><b>${t.ask}</b>${rich(prompt)}</p><div class="pair">${side(t.a, without, 'off')}<div>${side(t.b, used, 'on')}<p class="all"><b>−${change}%</b><span>${t.all}</span></p></div></div>` };
+}
+
+function compile(lang) {
+  const cut = (f, from, lines) => { const s = read(f); return s.slice(s.indexOf(from)).split('\n').slice(0, lines).join('\n'); };
+  const { compile_source: a, compile_build: b } = tax.sizes;
+  const pane = (file, tag, n, body, cls) => `<div class="card ${cls}"><header><b class="mono">${file}</b><span>${tag}</span><em>${n.toLocaleString('en-US')} tokens</em></header><div class="src mono">${body.split('\n').filter(Boolean).map((l) => (l.startsWith('#') ? `<h3>${esc(l)}</h3>` : `<p>${rich(l)}</p>`)).join('')}</div></div>`;
+  const t = lang === 'en' ? ['you edit this', 'the agent reads this'] : ['คุณแก้ไฟล์นี้', 'agent อ่านไฟล์นี้'];
+  return { name: lang === 'en' ? 'compile' : 'compile-th', w: 860, h: 640, html: `<style>
+.card{position:absolute;width:640px;padding:22px 26px;overflow:hidden}.th{left:36px;top:40px;height:320px}.en{right:36px;top:296px;height:304px;border:2px solid var(--blue)}
+header{display:flex;align-items:baseline;gap:12px;font-size:19px;margin-bottom:14px}header span{font-size:15px;color:var(--dim);font-weight:600}header em{margin-left:auto;font-style:normal;font-weight:800;font-size:20px}
+.th em{color:#c9440f}.en em{color:#1c66bd}h3{font-size:16px;margin-bottom:8px}.src p{font-size:14.5px;line-height:1.6;margin-bottom:7px;padding-left:18px;text-indent:-18px}.src code{color:#1c66bd}
+</style>${pane('CLAUDE.th.md', t[0], a, cut('examples/compile/CLAUDE.th.md', '## เรื่องเงิน', 5), 'th')}${pane('CLAUDE.md', t[1], b, cut('examples/compile/CLAUDE.md', '## Money', 5), 'en')}` };
+}
+
+function taxReport() {
+  const lines = read('assets/src/tax-example.txt').split('\n  tokens =')[0].trimEnd().split('\n'); // the table, without the notes below it
+  const paint = (l) => esc(l).replace(/█+/g, '<b>$&</b>').replace(/^OPENNATIVE/, '<strong>$&</strong>');
+  return { name: 'tax', w: 860, h: 640, html: `<style>
+.term{position:absolute;inset:30px 26px;background:#14161c;color:#e9e6e1;border-radius:24px;box-shadow:0 18px 40px rgba(60,30,10,.18);padding:26px 28px}
+.dots{display:flex;gap:9px;margin-bottom:34px}.dots i{width:13px;height:13px;border-radius:50%;background:#3a3e49}
+.cmd{font-size:21px;margin-bottom:26px}.cmd b{color:#ff9357}pre{font-size:14px;line-height:2.35;white-space:pre-wrap}pre b{color:#ff7a3a;font-weight:400;letter-spacing:-.5px}pre strong{color:#ff9357}
+</style><div class="term"><div class="dots"><i></i><i></i><i></i></div><p class="cmd mono"><b>&gt;</b> /opennative tax</p><pre>${lines.map(paint).join('\n')}</pre></div>` };
+}
+
+const pages = [banner('en'), banner('th'), replies('en'), replies('th'), compile('en'), compile('th'), ...(existsSync(join(ROOT, 'assets/src/tax-example.txt')) ? [taxReport()] : [])];
+const only = process.argv.slice(2);
+const tmp = mkdtempSync(join(tmpdir(), 'opennative-img-'));
+const chrome = (...args) => spawnSync(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--user-data-dir=${join(tmp, 'profile')}`, '--virtual-time-budget=8000', ...args], { encoding: 'utf8', timeout: 60000 });
+for (const p of pages.filter((x) => !only.length || only.includes(x.name))) {
+  const file = join(tmp, `${p.name}.html`), url = pathToFileURL(file).href;
+  const page = (h) => `${BASE}<style>html,body{width:${p.w}px;height:${h}px}</style>${p.html}`.replace('<style>html', `<body class="${p.name.startsWith('banner') ? '' : 'sheet'}"><style>html`);
+  let h = p.h;
+  if (p.fit) {
+    writeFileSync(file, `${page('auto').replace(/heightauto|height:autopx/, 'height:auto')}<script>document.fonts.ready.then(()=>{document.title=Math.ceil(document.body.getBoundingClientRect().height)})</script>`);
+    h = Number(/<title>(\d+)<\/title>/.exec(chrome(`--window-size=${p.w},${p.h}`, '--dump-dom', url).stdout)?.[1]) || p.h;
+  }
+  writeFileSync(file, page(h));
+  chrome(`--window-size=${p.w},${h}`, `--force-device-scale-factor=${p.scale || 1.5}`, `--screenshot=${join(ROOT, 'assets', `${p.name}.png`)}`, url);
+  console.log(`${p.name}.png ${p.w * (p.scale || 1.5)}x${h * (p.scale || 1.5)}`);
+}
+rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
