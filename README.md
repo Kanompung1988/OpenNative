@@ -147,7 +147,7 @@ We asked Claude Sonnet to compare translated replies with the English and report
 - **Read the English before a risky decision.** `/original` switches the whole conversation to what Claude really wrote, and back.
 - **Text arrives by the paragraph**, because each one is checked before you see it.
 - **Short jobs save little.** The interpreter's rules take 345 tokens, once per session.
-- **Where we tried it.** A real terminal on Windows with Claude Code 2.1.358. For the VS Code panel and the desktop app we only have automated tests.
+- **Where we tried it.** On Windows with Claude Code 2.1.358, in the terminal and in the VS Code panel. For the desktop app we only have automated tests, and we haven't used it on macOS or Linux.
 - **Your project will differ.** These are two small projects in Thai. We checked Japanese, Korean, Vietnamese and Chinese on 12 replies each, for accuracy and not for cost.
 
 <details>
