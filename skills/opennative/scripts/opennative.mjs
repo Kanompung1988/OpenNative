@@ -242,7 +242,7 @@ async function tax(days, root) {
     }
   }
   const total = Object.values(sum).reduce((a, s) => ({ native: a.native + s.native, saved: a.saved + s.saved }), { native: 0, saved: 0 });
-  say(`OPENNATIVE  token tax, last ${days} days, ${files.length} session files\n`);
+  say(`OPENNATIVE  token tax, last ${days} days, ${files.length} session file${files.length === 1 ? '' : 's'}\n`);
   if (!total.native) return say('No text in a tracked non-English language. You are paying no token tax.');
   const max = Math.max(...Object.values(sum).map((s) => s.saved));
   say(`  ${''.padEnd(44)}${'tokens'.padStart(11)}${'tax'.padStart(11)}`);

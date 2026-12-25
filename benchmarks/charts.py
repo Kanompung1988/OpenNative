@@ -1,9 +1,9 @@
-"""Draw the README images from benchmarks/results/*.json, so no number in a picture is typed by hand.
+"""Draw the README charts from benchmarks/results/*.json, so no number in a picture is typed by hand.
 
     python benchmarks/charts.py
 
-It also writes social.svg and icon.svg. Render those two to PNG with a browser: assets/social.png is
-1280x640 and .claude-plugin/icon.png is 512x512.
+It also writes icon.svg, the source of .claude-plugin/icon.png (512x512). The other README pictures come
+from assets/src/render.mjs.
 """
 import json, pathlib
 from html import escape
@@ -12,8 +12,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "benchmarks" / "results"
 FONT = "font-family=\"-apple-system,'Segoe UI','Noto Sans Thai','Leelawadee UI','Helvetica Neue',Arial,sans-serif\""
 THEMES = {
-    "light": dict(bg="#ffffff", ink="#191919", dim="#666666", line="#e4e4e4", a="#257de0", b="#f47230"),
-    "dark": dict(bg="#0d1117", ink="#efefef", dim="#9c9c9c", line="#30363d", a="#338ced", b="#e76624"),
+    "light": dict(bg="#ffffff", ink="#191919", dim="#666666", line="#e4e4e4", muted="#c9c5bf", a="#257de0", b="#f47230"),
+    "dark": dict(bg="#0d1117", ink="#efefef", dim="#9c9c9c", line="#30363d", muted="#4a505a", a="#338ced", b="#e76624"),
 }
 
 
@@ -27,38 +27,26 @@ def svg(w, h, body, t, title, radius=12):
             f'<rect width="{w}" height="{h}" rx="{radius}" fill="{t["bg"]}"/>' + "".join(body) + "</svg>\n")
 
 
-def blocks(x, y, n, fill, pitch=21, size=17):
-    return "".join(f'<rect x="{x + i * pitch}" y="{y}" width="{size}" height="{size}" rx="4" fill="{fill}"/>' for i in range(n))
-
-
-def sentence_rows(tax, t, x, y):
-    ex = tax["example"]
-    out = []
-    for lang, name, color, dy in (("en", "English", t["a"], 0), ("th", "ไทย", t["b"], 104)):
-        n = ex[lang]["tokens"]
-        out += [text(x, y + dy, ex[lang]["text"], 19, t["ink"]),
-                blocks(x, y + dy + 16, n, color),
-                text(x, y + dy + 57, f"{name}: {n} tokens", 15, t["dim"])]
-    return out
-
-
-def hero(tax, t):
-    ratio = tax["example"]["th"]["tokens"] / tax["example"]["en"]["tokens"]
-    body = [text(56, 76, f"Same rule. Same meaning. {ratio:.1f}x the tokens.", 34, t["ink"], 700), *sentence_rows(tax, t, 56, 136)]
-    return svg(1140, 326, body, t, f"The same rule is {tax['example']['en']['tokens']} tokens in English and {tax['example']['th']['tokens']} in Thai on Claude")
-
-
-def stats(ab, t, x, y, step):
-    s = ab["summary"]
-    change = lambda k: s["opennative"][k]["mean"] / s["baseline"][k]["mean"] - 1
-    pct = lambda v: f"{'−' if v < 0 else '+'}{abs(v):.0%}"
-    cells = [(pct(change("cost_usd")), "cost"), (pct(change("output_tokens")), "output tokens"), (pct(change("seconds")), "time"),
-             (f"{s['opennative']['checks_passed']}/{s['opennative']['checks']}", "checks passed, same as without")]
-    return [text(x + i * step, y, big, 46, t["ink"], 700) + text(x + i * step, y + 30, small, 16, t["dim"]) for i, (big, small) in enumerate(cells)]
-
-
 def result(ab, t):
-    return svg(1140, 150, stats(ab, t, 56, 78, 255), t, "OpenNative on Claude Opus: change in cost, output tokens and time, and checks passed")
+    """Each measure as its change, over a pair of bars: without the skill, then with it."""
+    s, cols = ab["summary"], []
+    for key, label, show in (("cost_usd", "Cost", lambda v: f"${v:.2f}"), ("output_tokens", "Output tokens", lambda v: f"{round(v, -1):,.0f}"),
+                             ("seconds", "Time", lambda v: f"{v:.0f} s")):
+        cols.append((label, s["baseline"][key]["mean"], s["opennative"][key]["mean"], show))
+    body = []
+    for i, (label, before, after, show) in enumerate(cols):
+        x, full = 40 + i * 364, 230
+        body += [text(x, 40, label, 17, t["dim"], 600), text(x - 2, 96, f"−{1 - after / before:.0%}", 50, t["ink"], 700)]
+        for y, v, fill, ink in ((124, before, t["muted"], t["dim"]), (156, after, t["b"], t["ink"])):
+            w = full * v / before
+            body += [f'<path d="M{x} {y}h{w - 5:.1f}a5 5 0 0 1 5 5v12a5 5 0 0 1 -5 5h-{w - 5:.1f}z" fill="{fill}"/>', text(x + w + 10, y + 17, show(v), 16, ink, 600)]
+    y = 216
+    for x, name, fill in ((40, "Without OpenNative", t["muted"]), (222, "With OpenNative", t["b"])):
+        body += [f'<rect x="{x}" y="{y - 11}" width="13" height="13" rx="3" fill="{fill}"/>', text(x + 21, y, name, 15, t["dim"])]
+    passed = lambda arm: f"{s[arm]['checks_passed']}/{s[arm]['checks']}"
+    body.append(text(1100, y, f"Checks passed: {passed('baseline')} without, {passed('opennative')} with", 15, t["dim"], anchor="end"))
+    title = ", ".join(f"{l} {show(b)} without and {show(a)} with" for l, b, a, show in cols)
+    return svg(1140, 240, body, t, f"OpenNative on Claude Opus, mean of {ab['runs']} runs: {title}")
 
 
 def languages(tax, t):
@@ -80,15 +68,6 @@ def languages(tax, t):
     return svg(1140, bottom + 40, body, t, "Token tax by language on Claude: " + ", ".join(f"{n} {v}x" for n, v in rows))
 
 
-def social(tax, ab, t):
-    ratio = tax["example"]["th"]["tokens"] / tax["example"]["en"]["tokens"]
-    body = [text(76, 96, "OpenNative", 30, t["b"], 700),
-            text(76, 164, f"Same rule. Same meaning. {ratio:.1f}x the tokens.", 44, t["ink"], 700), *sentence_rows(tax, t, 76, 232),
-            f'<line x1="76" x2="1204" y1="440" y2="440" stroke="{t["line"]}"/>', *stats(ab, t, 76, 520, 275),
-            text(76, 600, f"A 7-prompt Thai coding session in Claude Code on Opus, mean of {ab['runs']} runs with and {ab['runs']} without", 17, t["dim"])]
-    return svg(1280, 640, body, t, "OpenNative", radius=0)
-
-
 def icon(t):
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#0d1117"/>'
             + "".join(f'<rect x="{96 + c * 84}" y="{112 + r * 84}" width="68" height="68" rx="16" fill="{t["b"]}"/>' for r in range(2) for c in range(4))
@@ -101,9 +80,8 @@ def main():
     out = ROOT / "assets"
     out.mkdir(exist_ok=True)
     for name, t in THEMES.items():
-        for kind, body in (("hero", hero(tax, t)), ("result", result(ab, t)), ("languages", languages(tax, t))):
+        for kind, body in (("result", result(ab, t)), ("languages", languages(tax, t))):
             (out / f"{kind}-{name}.svg").write_text(body, "utf-8", newline="\n")
-    (out / "social.svg").write_text(social(tax, ab, THEMES["dark"]), "utf-8", newline="\n")
     (out / "icon.svg").write_text(icon(THEMES["dark"]), "utf-8", newline="\n")
     print("wrote", ", ".join(sorted(p.name for p in out.iterdir())))
 
