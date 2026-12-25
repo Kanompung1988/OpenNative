@@ -6,103 +6,14 @@ import { copyFileSync, createReadStream, existsSync, readdirSync, readFileSync, 
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { check, count, detect, estimate, languages, literals, RATES, tidy } from './text.mjs';
 
-// Measured on Claude (benchmarks/results/token-tax.json): tokens per character in that language's
-// script, and how many times more tokens a text takes than the same text in English.
-export const RATES = {
-  th: ['Thai', 0.96, 2.73], ja: ['Japanese', 1.065, 1.21], zh: ['Chinese', 1.348, 1.23], ko: ['Korean', 1.37, 1.62],
-  vi: ['Vietnamese', 0.558, 1.89], hi: ['Hindi', 0.816, 2.29], ar: ['Arabic', 0.747, 1.9], ru: ['Russian', 0.443, 1.41],
-  my: ['Burmese', 1.295, 5.09], km: ['Khmer', 1.13, 3.27], lo: ['Lao', 1.462, 3.7],
-};
-const LATIN_TOKENS_PER_CHAR = 0.336;
-
-const SCRIPTS = {
-  th: /\p{Script=Thai}/gu, ko: /\p{Script=Hangul}/gu, hi: /\p{Script=Devanagari}/gu,
-  ar: /\p{Script=Arabic}/gu, ru: /\p{Script=Cyrillic}/gu, my: /\p{Script=Myanmar}/gu,
-  km: /\p{Script=Khmer}/gu, lo: /\p{Script=Lao}/gu,
-};
-const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/gu;
-const HAN = /\p{Script=Han}/gu;
-const VIETNAMESE = /[ăđơưĂĐƠƯ\u1EA0-\u1EF9]/g;
-const CODE = /```[\s\S]*?```|`[^`\n]+`|https?:\/\/\S+/g;
-const count = (text, re) => (text.match(re) || []).length;
-
-/** Characters per language. Vietnamese is Latin script, so there the whole text counts. */
-export function languages(text) {
-  const out = {};
-  for (const [lang, re] of Object.entries(SCRIPTS)) {
-    const n = count(text, re);
-    if (n) out[lang] = n;
-  }
-  const kana = count(text, KANA), han = count(text, HAN);
-  if (kana + han) out[kana * 10 > han ? 'ja' : 'zh'] = kana + han;
-  const vi = count(text, VIETNAMESE), latin = count(text, /\p{Script=Latin}/gu);
-  if (vi >= 2 && vi * 25 > latin) out.vi = text.length;
-  return out;
-}
-
-/** The language a prompt is written in, or null for English and other untracked languages. */
-export function detect(text) {
-  const prose = text.replace(CODE, ' ');
-  const [top] = Object.entries(languages(prose)).sort((a, b) => b[1] - a[1]);
-  if (!top || top[1] < 4) return null;
-  return top[1] * 10 >= count(prose, /\p{L}/gu) ? top[0] : null;
-}
-
-/** Estimated Claude tokens now, and for the same content in English. */
-export function estimate(text) {
-  const langs = languages(text);
-  let native = 0, english = 0, chars = 0;
-  for (const [lang, n] of Object.entries(langs)) {
-    const tokens = n * RATES[lang][1];
-    native += tokens; english += tokens / RATES[lang][2]; chars += n;
-  }
-  const rest = Math.max(0, text.length - chars) * LATIN_TOKENS_PER_CHAR;
-  return { now: native + rest, english: english + rest, native, saved: native - english };
-}
+export { check, detect, estimate, languages, literals, RATES };
 
 // ---------- compile ----------
 
-const LITERALS = [
-  [/^```[\s\S]*?^```/gm, 'code block'],
-  [/`[^`\n]+`/g, 'code'],
-  [/https?:\/\/[^\s<>"')\]\u0E00-\u0E7F\u3000-\u9FFF\uAC00-\uD7AF]+/g, 'url'],
-  [/(?:[\w@.~-]*\/)+[\w@.*-]+/g, 'path'],
-  [/[\w-]+(?:\.[\w-]+)+/g, 'name'],
-  [/\b(?:[a-z]+[A-Z]\w*|[A-Z][a-z]+[A-Z]\w*|\w+_\w+|[a-z]+(?:-[a-z0-9]+)+)\b/g, 'name'],
-  [/\d+(?:[.,:]\d+)*/g, 'number'],
-];
-const tidy = (s) => s.replace(/\r\n/g, '\n').normalize('NFC');
-const digits = (s) => s.replace(/[๐-๙]/g, (d) => String(d.charCodeAt(0) - 0x0e50));
-
-/** Everything in a file that must survive translation unchanged. */
-export function literals(text) {
-  let rest = digits(tidy(text));
-  const found = new Map();
-  for (const [re, kind] of LITERALS) {
-    rest = rest.replace(re, (m) => {
-      const value = kind === 'code block' ? m : m.replace(/[.,:]+$/, '');
-      if (value) found.set(value, kind);
-      return ' ';
-    });
-  }
-  return found;
-}
-
 const HEADER = /^<!-- opennative: compiled from (\S+) sha256:([0-9a-f]{12})[^\n]*-->\n+/;
 const hash = (text) => createHash('sha256').update(tidy(text)).digest('hex').slice(0, 12);
-const headings = (text) => count(tidy(text).replace(/^```[\s\S]*?^```/gm, ''), /^#{1,6} /gm);
-const bullets = (text) => count(tidy(text).replace(/^```[\s\S]*?^```/gm, ''), /^\s*(?:[-*+]|\d+[.)]) /gm);
-
-export function check(source, build) {
-  const target = digits(tidy(build));
-  const numbers = new Set(target.match(/\d+(?:[.,:]\d+)*/g) || []);
-  const missing = [...literals(source)].filter(([v, kind]) => (kind === 'number' ? !numbers.has(v) : !target.includes(v)));
-  const warnings = [];
-  if (headings(source) > headings(build)) warnings.push(`headings: ${headings(source)} in the source, ${headings(build)} in the build`);
-  if (bullets(source) > bullets(build)) warnings.push(`list items: ${bullets(source)} in the source, ${bullets(build)} in the build`);
-  return { missing, warnings };
-}
 
 /** Builds in a project whose source was edited after compiling. */
 export function stale(dir) {

@@ -1,7 +1,7 @@
 {
   "name": "opennative",
-  "version": "1.0.0",
-  "description": "Prompt in your language. The agent works in English, replies in your language, and stops paying the token tax where you don't read.",
+  "version": "2.0.0",
+  "description": "An interpreter between you and Claude. Claude works and replies in English, and you read every detail in your own language, for less than it costs to have Claude write it.",
   "author": { "name": "OpenNative Team", "url": "https://github.com/Kanompung1988" },
   "homepage": "https://github.com/Kanompung1988/OpenNative",
   "repository": "https://github.com/Kanompung1988/OpenNative",

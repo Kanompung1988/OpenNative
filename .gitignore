@@ -13,3 +13,7 @@ package-lock.json
 
 # Social post images: made by assets/src/render.mjs, not needed by anyone installing the skill
 assets/post-*.png
+
+# Written by Claude Code when it loads this folder with --plugin-dir
+/tsconfig.json
+.claude-plugin/types/

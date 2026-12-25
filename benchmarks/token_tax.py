@@ -106,14 +106,19 @@ def claude_input_tokens(model, text):
 
 
 def sizes(model):
-    """What the skill's own rules and the compile example cost, as the agent sees them."""
+    """What the plugin's own rules, the compile example and one interpreted reply cost, as the agent sees them."""
     repo = ROOT.parent
     read = lambda f: (repo / f).read_text("utf-8").replace("\r\n", "\n")
     event = {"hook_event_name": "UserPromptSubmit", "session_id": "size", "prompt": EXAMPLE["th"]}
     with tempfile.TemporaryDirectory() as state:
         hook = subprocess.run(["node", str(repo / "hooks/opennative.mjs")], input=json.dumps(event).encode(),
                               capture_output=True, check=True, env={**os.environ, "CLAUDE_PLUGIN_DATA": state})
+    interpreter = re.search(r"const RULES = \(language\) => `(.*?)`;", read("hooks/interpreter.js"), re.S).group(1)
+    session = json.loads((ROOT / "results" / "session-2-opus-interpreter-final.json").read_text("utf-8"))["rows"][0]
     texts = {
+        # The reply in assets/screen.png: what Claude wrote, and the same reply as the person reads it.
+        "reply_stored": session["replies_stored"][1], "reply_screen": session["replies"][1],
+        "interpreter_rules": interpreter.replace("${language}", "Thai"),
         "rules": json.loads(hook.stdout)["hookSpecificOutput"]["additionalContext"],
         "compile_source": read("examples/compile/CLAUDE.th.md"),
         # Claude Code strips HTML comments from CLAUDE.md, so the build's header is not counted.
