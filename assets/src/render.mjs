@@ -84,7 +84,13 @@ h1 span{display:block;color:#ffe3cf}
 function post() {
   const { en, th } = tax.example;
   // The drop in each of the two test sessions, smaller first.
-  const drop = (k) => [...new Set([ab, ab2].map(({ summary: s }) => Math.round((1 - s.opennative[k].mean / s.baseline[k].mean) * 100)).sort((a, b) => a - b))].join('–') + '%';
+  // Baseline runs 0 and 2 of the first session started with an empty prompt cache, which adds cost and time
+  // that have nothing to do with the skill. Token counts are not affected.
+  const mean = (d, arm, k) => {
+    const v = d.rows.filter((r) => r.arm === arm && !(d === ab && arm === 'baseline' && k !== 'output_tokens' && [0, 2].includes(r.run))).map((r) => r[k]);
+    return v.reduce((a, b) => a + b) / v.length;
+  };
+  const drop = (k) => [...new Set([ab, ab2].map((d) => Math.round((1 - mean(d, 'opennative', k) / mean(d, 'baseline', k)) * 100)).sort((a, b) => a - b))].join('–') + '%';
   const stats = [[drop('cost_usd'), 'ค่าใช้จ่ายลดลง'], [drop('output_tokens'), 'output token ลดลง'], [drop('seconds'), 'เวลาลดลง']];
   return { name: 'post-th', w: 1080, h: 1350, scale: 2, html: `<style>
 body{color:#fff;background:radial-gradient(900px 620px at 0 -6%,rgba(255,214,170,.5),transparent 62%),radial-gradient(900px 700px at 106% 104%,rgba(60,20,60,.6),transparent 62%),linear-gradient(150deg,#ee6a26 0%,#d2461a 52%,#9c2c1c 100%)}
@@ -98,7 +104,7 @@ h1{position:absolute;left:68px;top:172px;font-size:104px;line-height:1.26;font-w
 .say small{display:block;margin-top:14px;font-size:24px;font-weight:700;color:var(--dim)}.say small b{font-size:52px;line-height:1;font-weight:800;letter-spacing:-.03em;margin-right:10px}
 .one{left:58px;top:548px;width:782px;transform:rotate(-1.4deg);border-bottom-left-radius:8px}.one small b{color:var(--orange)}.two p{font-size:25.5px;letter-spacing:-.012em}
 .two{right:56px;top:846px;width:800px;transform:rotate(1deg);border-bottom-right-radius:8px}.two small b{color:var(--blue)}
-.stats{position:absolute;left:72px;right:72px;top:1092px;display:grid;grid-template-columns:1.12fr 1.12fr .7fr}.stats b{display:block;font-size:70px;line-height:1.1;font-weight:800;letter-spacing:-.04em}.stats span{font-size:27px;font-weight:600;color:#ffe3cf}
+.stats{position:absolute;left:72px;right:72px;top:1092px;display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between}.stats b{display:block;white-space:nowrap;font-size:70px;line-height:1.1;font-weight:800;letter-spacing:-.04em}.stats span{font-size:27px;font-weight:600;color:#ffe3cf}
 .note{position:absolute;left:72px;top:1228px;font-size:20px;font-weight:500;color:rgba(255,255,255,.88)}
 .foot{position:absolute;left:72px;bottom:38px}.foot b{font-size:27px;font-weight:700}
 </style><span class="arc" style="width:1100px;height:1100px;right:-470px;top:-420px"></span><span class="arc" style="width:760px;height:760px;right:-250px;top:-170px;opacity:.6"></span>
