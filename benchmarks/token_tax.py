@@ -112,9 +112,10 @@ def sizes(model):
     event = {"hook_event_name": "UserPromptSubmit", "session_id": "size", "prompt": EXAMPLE["th"]}
     with tempfile.TemporaryDirectory() as state:
         hook = subprocess.run(["node", str(repo / "hooks/opennative.mjs")], input=json.dumps(event).encode(),
-                              capture_output=True, check=True, env={**os.environ, "CLAUDE_PLUGIN_DATA": state})
+                              capture_output=True, check=True, env={**os.environ, "OPENNATIVE_INTERPRETER": "", "CLAUDE_PLUGIN_DATA": state})
     interpreter = re.search(r"const RULES = \(language\) => `(.*?)`;", read("hooks/interpreter.js"), re.S).group(1)
-    session = json.loads((ROOT / "results" / "session-2-opus-interpreter-final.json").read_text("utf-8"))["rows"][0]
+    rows = json.loads((ROOT / "results" / "session-2-opus-interpreter.json").read_text("utf-8"))["rows"]
+    session = next(r for r in rows if r["arm"] == "interpreter" and r["run"] == 3)
     texts = {
         # The reply in assets/screen.png: what Claude wrote, and the same reply as the person reads it.
         "reply_stored": session["replies_stored"][1], "reply_screen": session["replies"][1],

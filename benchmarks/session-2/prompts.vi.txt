@@ -1,0 +1,11 @@
+Review giúp mình file booking.py, xem có bug hay chỗ nào rủi ro không. Chưa cần sửa nhé
+---
+Sửa phần thời gian đặt phòng trước đi. Hai lượt đặt sát nhau phải đặt được, ví dụ 9-10 và 10-11. Nếu giờ kết thúc không sau giờ bắt đầu thì raise ValueError với thông báo "Giờ kết thúc phải sau giờ bắt đầu"
+---
+Thêm method cancel(booking_id, now) vào Bookings, đổi status thành "cancelled" rồi return số tiền hoàn lại. Hủy trước giờ bắt đầu hơn 24 tiếng thì hoàn đủ, còn từ 2 đến 24 tiếng thì hoàn một nửa, dưới 2 tiếng thì không hoàn. Phòng đã hủy phải đặt lại được
+---
+Chạy toàn bộ python -m unittest giúp mình, có gì hỏng không, vì sao. Chưa cần sửa
+---
+Sửa chỗ hỏng cho pass luôn đi
+---
+Giải thích thật chi tiết từng bước giúp mình cancel hoạt động thế nào, kèm ví dụ bằng số. Mình sẽ dùng để dạy thực tập sinh

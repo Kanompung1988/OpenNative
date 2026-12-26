@@ -1,6 +1,6 @@
 {
   "name": "opennative",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "An interpreter between you and Claude. Claude works and replies in English, and you read every detail in your own language, for less than it costs to have Claude write it.",
   "author": { "name": "OpenNative Team", "url": "https://github.com/Kanompung1988" },
   "homepage": "https://github.com/Kanompung1988/OpenNative",

@@ -1,0 +1,6 @@
+[
+  {"code": "latte", "name": "ลาเต้", "price": 65},
+  {"code": "americano", "name": "อเมริกาโน่", "price": 55},
+  {"code": "thai-tea", "name": "ชาไทย", "price": 50},
+  {"code": "croissant", "name": "ครัวซองต์", "price": 75}
+]

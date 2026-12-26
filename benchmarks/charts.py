@@ -7,6 +7,9 @@ from assets/src/render.mjs.
 """
 import json, pathlib
 from html import escape
+from itertools import accumulate
+
+from split import split
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "benchmarks" / "results"
@@ -27,6 +30,11 @@ def svg(w, h, body, t, title, radius=12):
             f'<rect width="{w}" height="{h}" rx="{radius}" fill="{t["bg"]}"/>' + "".join(body) + "</svg>\n")
 
 
+def change(before, after):
+    share = round(100 * (after / before - 1))
+    return f"{'−' if share < 0 else '+' if share else ''}{abs(share)}%"
+
+
 def result(ab, t):
     """Each measure as its change, over a pair of bars: without the plugin, then with it."""
     s, cols = ab["summary"], []
@@ -36,7 +44,7 @@ def result(ab, t):
     body = []
     for i, (label, before, after, show) in enumerate(cols):
         x, full = 40 + i * 364, 230
-        body += [text(x, 40, label, 17, t["dim"], 600), text(x - 2, 96, f"{'−' if after < before else '+'}{abs(1 - after / before):.0%}", 50, t["ink"], 700)]
+        body += [text(x, 40, label, 17, t["dim"], 600), text(x - 2, 96, change(before, after), 50, t["ink"], 700)]
         for y, v, fill, ink in ((124, before, t["muted"], t["dim"]), (156, after, t["b"], t["ink"])):
             w = full * v / max(before, after)
             body += [f'<path d="M{x} {y}h{w - 5:.1f}a5 5 0 0 1 5 5v12a5 5 0 0 1 -5 5h-{w - 5:.1f}z" fill="{fill}"/>', text(x + w + 10, y + 17, show(v), 16, ink, 600)]
@@ -47,6 +55,31 @@ def result(ab, t):
     body.append(text(1100, y, f"Checks passed: {passed('baseline')} without, {passed('interpreter')} with", 15, t["dim"], anchor="end"))
     title = ", ".join(f"{l} {show(b)} without and {show(a)} with" for l, b, a, show in cols)
     return svg(1140, 240, body, t, f"OpenNative on Claude Opus, mean of {ab['runs']} runs: {title}")
+
+
+def growth(ab, t):
+    """What a session has cost after each prompt, without the plugin and with it."""
+    total = lambda arm: [0, *accumulate(p["claude_usd"] + p["translation"] for p in split([r for r in ab["rows"] if r["arm"] == arm]))]
+    before, after = total("baseline"), total("interpreter")
+    n, left, right, top, bottom = len(before) - 1, 92, 900, 96, 372
+    step = .5
+    high = step * -(-before[-1] // step)
+    X, Y = lambda i: left + (right - left) * i / n, lambda v: bottom - (bottom - top) * v / high
+    body = [text(40, 44, f"What one session has cost after each of {n} prompts", 21, t["ink"], 700), text(40, 70, f"Claude Opus 5.6, mean of {ab['runs']} sessions on each side, translation included", 14, t["dim"])]
+    for k in range(round(high / step) + 1):
+        body += [f'<line x1="{left}" x2="{right}" y1="{Y(k * step):.1f}" y2="{Y(k * step):.1f}" stroke="{t["line"]}"/>', text(left - 12, round(Y(k * step) + 5, 1), f"${k * step:.2f}", 14, t["dim"], anchor="end")]
+    line = lambda v: "M" + "L".join(f"{X(i):.1f} {Y(y):.1f}" for i, y in enumerate(v))
+    saved = {i: 1 - after[i] / before[i] for i in range(10, n + 1, 10)}
+    for i, share in saved.items():
+        body += [f'<line x1="{X(i):.1f}" x2="{X(i):.1f}" y1="{Y(before[i]) + 7:.1f}" y2="{Y(after[i]) - 7:.1f}" stroke="{t["dim"]}" stroke-width="1.5" stroke-dasharray="3 3"/>',
+                 text(round(X(i), 1), bottom + 24, f"{i} prompts", 14, t["dim"], anchor="middle"),
+                 text(round(X(i), 1), bottom + 46, f"−{share:.0%}", 17, t["ink"], 700, anchor="middle")]
+    for v, stroke, name in ((before, t["dim"], "Without OpenNative"), (after, t["b"], "With OpenNative")):
+        body += [f'<path d="{line(v)}" fill="none" stroke="{stroke}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>',
+                 *(f'<circle cx="{X(i):.1f}" cy="{Y(v[i]):.1f}" r="4.5" fill="{stroke}" stroke="{t["bg"]}" stroke-width="2"/>' for i in saved),
+                 text(right + 16, round(Y(v[-1]) - 2, 1), f"${v[-1]:.2f}", 22, t["ink"], 700), text(right + 16, round(Y(v[-1]) + 18, 1), name, 15, t["dim"])]
+    title = "; ".join(f"after {i} prompts ${before[i]:.2f} without and ${after[i]:.2f} with, {share:.0%} less" for i, share in saved.items())
+    return svg(1140, bottom + 68, body, t, f"Cost of a session as it grows: {title}")
 
 
 def languages(tax, t):
@@ -76,11 +109,11 @@ def icon(t):
 
 def main():
     tax = json.loads((RESULTS / "token-tax.json").read_text("utf-8"))
-    ab = json.loads((RESULTS / "session-2-opus-interpreter.json").read_text("utf-8"))
+    long = json.loads((RESULTS / "session-long-opus-interpreter.json").read_text("utf-8"))
     out = ROOT / "assets"
     out.mkdir(exist_ok=True)
     for name, t in THEMES.items():
-        for kind, body in (("result", result(ab, t)), ("languages", languages(tax, t))):
+        for kind, body in (("result", result(long, t)), ("growth", growth(long, t)), ("languages", languages(tax, t))):
             (out / f"{kind}-{name}.svg").write_text(body, "utf-8", newline="\n")
     (out / "icon.svg").write_text(icon(THEMES["dark"]), "utf-8", newline="\n")
     print("wrote", ", ".join(sorted(p.name for p in out.iterdir())))
