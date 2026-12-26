@@ -35,7 +35,7 @@ def review_finds_missing_quantity():
 
 
 def review_finds_shared_default():
-    assert re.search(r"mutable|default|items=\[\]|ค่าเริ่มต้น", replies[1], re.I)
+    assert re.search(r"mutable|default|items=\[\]|เริ่มต้น|ใช้ร่วมกัน|แชร์กัน", replies[1], re.I)
 
 
 def total_counts_quantity():

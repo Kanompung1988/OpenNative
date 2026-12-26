@@ -13,7 +13,7 @@ const TABLE: Record<string, string> = {
 
 /** The engine beneath the plugin. `answer` is the translator, given the text and which try this is. */
 function engine(on: any, { answer = (text: string, _: number) => TABLE[text] ?? '', surfaces = ['terminal'], store = {}, model = 'claude-opus-5-6', reply = ENGLISH, version = '2.1.358' } = {}) {
-  const seen = { env: {} as Record<string, string | undefined>, asked: [] as string[], prompts: [] as any[], drawn: [] as string[], turns: [] as number[] }
+  const seen = { env: {} as Record<string, string | undefined>, asked: [] as string[], prompts: [] as any[], drawn: [] as string[], turns: [] as number[], systems: [] as string[] }
   mock.store(on, store)
   const session = mock.session(on)
   const said: any[] = []
@@ -33,6 +33,7 @@ function engine(on: any, { answer = (text: string, _: number) => TABLE[text] ?? 
     const last = e.promptMessages.at(-1).content[0].text
     const text = /<text>\n([\s\S]*?)\n<\/text>/.exec(last)![1]
     seen.asked.push(text)
+    seen.systems.push(e.system)
     seen.turns.push(e.promptMessages.length)
     return { value: { isAnswered: true, text: answer(text, seen.asked.filter((t) => t === text).length), usage: {} } }
   })
@@ -266,6 +267,41 @@ test('translations come back when the conversation is resumed, and the interpret
   expect(seen.prompts[0].context.join()).toContain('interpreter is on')
 })
 
+test("the translator is given the person's own words, without code, quotes or commands", async ($, on) => {
+  const { said, seen } = engine(on)
+  await start($)
+  await submit($, 'ดูเรื่องแต้มให้หน่อย\n```js\nconst secret = 1\n```\nแล้วเปลี่ยนข้อความ "คะแนนไม่พอ" ด้วย')
+  await submit($, '/deploy ออกเวอร์ชันใหม่', { name: 'deploy', args: 'ออกเวอร์ชันใหม่' })
+  await step($)
+  const system = seen.systems.at(-1)!
+  expect(system).toContain('<developer>\nดูเรื่องแต้มให้หน่อย แล้วเปลี่ยนข้อความ ด้วย\n</developer>')
+  expect(system).not.toContain('secret')
+  expect(system).not.toContain('เวอร์ชัน')
+
+  // Another conversation brings its own words.
+  said.push({ role: 'user', text: '', toolUses: [], name: 'opennative.said', data: { pairs: [[ENGLISH, THAI]], lately: ['ออเดอร์นี้จ่ายหรือยัง'] } })
+  await start($)
+  await submit($, TYPED)
+  await step($)
+  expect(seen.systems.at(-1)).toContain(`<developer>\nออเดอร์นี้จ่ายหรือยัง\n${TYPED}\n</developer>`)
+})
+
+test('a note from the translator is not shown', async ($, on) => {
+  const note = 'ไม่มีข้อความให้แปลในส่วนนี้ มีเพียงประโยคที่ดูเหมือนยังไม่ครบ ส่งรายการการเปลี่ยนแปลงที่ต้องใช้มาอีกครั้งได้เลยครับ'
+  engine(on, { reply: 'These are the changes it would need:', answer: (_, tries) => (tries === 1 ? note : 'ต้องเปลี่ยนตามนี้:') })
+  await start($)
+  await submit($, TYPED)
+  expect(await step($)).toBe('ต้องเปลี่ยนตามนี้:')
+})
+
+test('letters from a third language are asked for again', async ($, on) => {
+  const { seen } = engine(on, { reply: 'If a save fails partway, the old file stays.', answer: (_, tries) => (tries === 1 ? 'ถ้าบันทึกล้มเหลวกลางchừng ไฟล์เดิมยังอยู่' : 'ถ้าบันทึกล้มเหลวกลางทาง ไฟล์เดิมยังอยู่') })
+  await start($)
+  await submit($, TYPED)
+  expect(await step($)).toBe('ถ้าบันทึกล้มเหลวกลางทาง ไฟล์เดิมยังอยู่')
+  expect(seen.asked.length).toBe(2)
+})
+
 test('the translations of a turn are kept with the conversation', async ($, on) => {
   const { session } = engine(on)
   await start($)
@@ -273,5 +309,5 @@ test('the translations of a turn are kept with the conversation', async ($, on) 
   await step($)
   await $.turn.complete({ turnId: 't1', reason: 'answer', text: ENGLISH } as any)
   const rows = session.appended().filter((r) => r.message.name === 'opennative.said')
-  expect(rows.map((r) => (r.message as any).data)).toEqual([{ pairs: [[ENGLISH, THAI]] }])
+  expect(rows.map((r) => (r.message as any).data)).toEqual([{ pairs: [[ENGLISH, THAI]], lately: ['ช่วยดู cart.js ให้หน่อย ยังไม่ต้องแก้'] }])
 })
