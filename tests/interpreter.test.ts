@@ -68,6 +68,8 @@ test('a reply streams in Thai and is stored in English', async ($, on) => {
   await submit($, TYPED)
   expect(seen.prompts[0].text).toBe(TYPED)
   expect(seen.prompts[0].context[0]).toContain('Write every reply in English')
+  expect(seen.prompts[0].context[0]).toContain('Say fewer things')
+  expect(seen.prompts[0].context[0]).toContain('Keep every warning')
   expect(await step($)).toBe(THAI)
   await store($, THAI)
   expect(session.appended().find((r) => r.door === 'response')!.message.content[0]).toMatchObject({ type: 'text', text: ENGLISH })

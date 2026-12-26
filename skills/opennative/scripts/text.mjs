@@ -144,6 +144,26 @@ export function invented(english, translation) {
 /** How many questions a text asks, outside code. Thai has no full stop, so there the mark is what shows one. */
 export const questions = (text) => count(text.replace(CODE, ' '), /[?？؟]+/g);
 
+// A small model often leaves the mark out in Thai, where the words already ask.
+const ASKING = { th: /ไหม|มั้ย|หรือไม่|หรือเปล่า|หรือยัง|ทำไม|อะไร|อย่างไร|ยังไง|เท่าไร|เท่าไหร่|เมื่อไร|เมื่อไหร่|ที่ไหน|ใคร|กี่/g };
+const REPORTED = { th: /ว่า[^\n?]{0,60}$/ }; // "ask whether to fix it" asks nobody anything
+const ASKED = { th: /((?:ไหม|มั้ย|หรือไม่|หรือเปล่า|หรือยัง)(?:ครับ|คะ)?)(?=[*_]*(?:\s|$))/g };
+export const asks = (text, lang) => (ASKING[lang] ? count(text.replace(CODE, ' '), ASKING[lang]) : 0);
+
+/** Puts question marks back after the words that end a question, when that gives as many as the English has. */
+export function mark(english, translation, lang) {
+  if (!ASKED[lang] || questions(translation) >= questions(english)) return translation;
+  const marked = translation.replace(ASKED[lang], (words, _, at) => (REPORTED[lang].test(translation.slice(0, at)) ? words : `${words}?`));
+  return questions(marked) === questions(english) ? marked : translation;
+}
+
+/** A phrase of six words or more that a translation left in English, outside code and quotes, or ''. */
+export function leftover(english, translation) {
+  const prose = (text) => text.replace(CODE, ' ').replace(/"[^"\n]*"|“[^”\n]*”/g, ' ');
+  const phrases = prose(translation).match(/[A-Za-z][\w'’-]*(?:[ ,]+[A-Za-z][\w'’-]*){5,}/g) ?? [];
+  return phrases.find((phrase) => prose(english).includes(phrase)) ?? '';
+}
+
 // ---------- prompts on their way to Claude ----------
 
 const ASIDE = /```[\s\S]*?(?:```|$)|<([a-z][\w-]*)[^>]*>[\s\S]*?<\/\1>/g;

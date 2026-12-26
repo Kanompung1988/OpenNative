@@ -185,7 +185,8 @@ function session() {
   return (event) => {
     const out = execFileSync(process.execPath, [join(ROOT, 'hooks/opennative.mjs')], {
       encoding: 'utf8', input: typeof event === 'string' ? event : JSON.stringify({ session_id: 's1', cwd: ROOT, ...event }),
-      env: { ...process.env, CLAUDE_PLUGIN_DATA: data },
+      // Without the marker of a session that runs these tests with its own interpreter on.
+      env: { ...process.env, OPENNATIVE_INTERPRETER: '', CLAUDE_PLUGIN_DATA: data },
     });
     return out ? JSON.parse(out) : null;
   };

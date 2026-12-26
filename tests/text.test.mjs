@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { foreign, invented, loose, lost, protect, questions, share, splitter } from '../skills/opennative/scripts/text.mjs';
+import { asks, foreign, invented, leftover, loose, lost, mark, protect, questions, share, splitter } from '../skills/opennative/scripts/text.mjs';
 
 test('share tells a translation from a text that was left alone', () => {
   assert.ok(share('แก้ `cart.js` แล้ว ตอนนี้ test ผ่านหมด', 'th') > 0.6);
@@ -27,6 +27,21 @@ test('foreign finds data in another script that a translation changed', () => {
   const english = 'The room `ห้องใหญ่` prints as ห้องใหญ่ | ชั้น 3, not Große Halle.';
   assert.deepEqual(foreign(english, '部屋 `ห้องใหญ่` は ห้องใหญ่ | ชั้น 3 と出ます'), []);
   assert.deepEqual(foreign(english, '部屋 `ห้องใหญ่` は 大会議室 | 3階 と出ます'), ['ชั้น']);
+});
+
+test('mark gives a Thai question its mark back, and leaves everything else alone', () => {
+  assert.equal(mark('Should I fix it next? Two bugs are open.', 'ให้แก้ต่อเลยไหม ยังเหลือบั๊ก 2 จุด', 'th'), 'ให้แก้ต่อเลยไหม? ยังเหลือบั๊ก 2 จุด');
+  assert.equal(mark('**Ready?** Yes.', '**พร้อมหรือยัง** พร้อมแล้ว', 'th'), '**พร้อมหรือยัง?** พร้อมแล้ว');
+  assert.equal(mark('It checks whether it is open.', 'ตรวจว่าเปิดอยู่หรือไม่', 'th'), 'ตรวจว่าเปิดอยู่หรือไม่');
+  assert.equal(mark('Should I fix `a.js`?', 'ให้ถามกลับว่าจะแก้ `a.js` เลยไหม', 'th'), 'ให้ถามกลับว่าจะแก้ `a.js` เลยไหม', 'a reported question is no question');
+  assert.equal(mark('Fix it? Ship it.', 'แก้เลยไหม ปล่อยเลยไหม', 'th'), 'แก้เลยไหม ปล่อยเลยไหม', 'two candidates for one mark');
+  assert.equal(asks('ทำไมส่ง `now` เข้ามา เพราะทดสอบง่าย', 'th'), 1);
+});
+
+test('leftover finds a phrase that stayed in English, not terms, code or quotes', () => {
+  const english = '**A failed load makes the stampede worse.** Set `max age` and run "npm run build and then git commit it".';
+  assert.equal(leftover(english, '**A failed load makes the stampede worse.** ตั้งค่า `max age`'), 'A failed load makes the stampede worse');
+  assert.equal(leftover(english, 'โหลดพลาดทำให้ stampede แย่ลง ตั้งค่า `max age` แล้วรัน "npm run build and then git commit it"'), '');
 });
 
 test('questions counts the marks of every script, outside code', () => {

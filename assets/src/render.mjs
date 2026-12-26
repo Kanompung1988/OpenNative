@@ -11,7 +11,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (f) => readFileSync(join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
 const tax = JSON.parse(read('benchmarks/results/token-tax.json'));
 const ab = JSON.parse(read('benchmarks/results/session-opus.json'));
-const both = JSON.parse(read('benchmarks/results/session-2-opus-interpreter-final.json'));
+const both = JSON.parse(read('benchmarks/results/session-2-opus-interpreter.json'));
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && existsSync(p));
 if (!CHROME) throw new Error('Chrome not found. Set CHROME to its path.');
@@ -83,10 +83,10 @@ h1 span{display:block;color:#ffe3cf}
 /** One picture for a social post, 4:5. */
 function post() {
   const { en, th } = tax.example;
-  // The drop in each of the two test sessions, smaller first.
-  const files = ['session-2-opus-interpreter', 'session-opus-interpreter'].map((f) => JSON.parse(read(`benchmarks/results/${f}.json`)));
-  const drop = (k) => [...new Set(files.map((d) => Math.round((1 - d.summary.interpreter[k].mean / d.summary.baseline[k].mean) * 100)).sort((a, b) => a - b))].join('–') + '%';
-  const stats = [[drop('cost_usd'), 'ค่าใช้จ่ายลดลง<br>รวมค่าแปลแล้ว'], [drop('output_tokens'), 'token ที่ Claude เขียน<br>ลดลง'], ['ไม่ตัด', 'คำตอบภาษาไทย<br>ยังได้อ่านเต็ม']];
+  const long = JSON.parse(read('benchmarks/results/session-long-opus-interpreter.json'));
+  const drop = (k) => `${Math.round((1 - long.summary.interpreter[k].mean / long.summary.baseline[k].mean) * 100)}%`;
+  if (drop('reply_thai_chars') !== '0%') throw new Error('The picture says the reader gets as much Thai as before.');
+  const stats = [[drop('cost_usd'), 'ค่าใช้จ่ายลดลง<br>รวมค่าแปลแล้ว'], [drop('output_tokens'), 'token ที่ Claude เขียน<br>ลดลง'], ['เท่าเดิม', 'ปริมาณภาษาไทย<br>ที่ได้อ่าน']];
   return { name: 'post-th', w: 1080, h: 1350, scale: 2, html: `<style>
 body{color:#fff;background:radial-gradient(900px 620px at 0 -6%,rgba(255,214,170,.5),transparent 62%),radial-gradient(900px 700px at 106% 104%,rgba(60,20,60,.6),transparent 62%),linear-gradient(150deg,#ee6a26 0%,#d2461a 52%,#9c2c1c 100%)}
 .arc{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.16)}
@@ -108,13 +108,13 @@ h1{position:absolute;left:68px;top:172px;font-size:104px;line-height:1.26;font-w
 <div class="say one"><p>${esc(th.text)}</p>${squares(th.tokens, 'o')}<small><b>${th.tokens}</b>tokens ที่คุณอ่าน</small></div>
 <div class="say two"><p>${esc(en.text)}</p>${squares(en.tokens, 'b')}<small><b>${en.tokens}</b>tokens ที่ Claude เขียน</small></div>
 <div class="stats">${stats.map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join('')}</div>
-<p class="note">เทียบใช้กับไม่ใช้ ใน 2 โปรเจกต์ทดสอบ โปรเจกต์ละ ${files[0].runs} รอบต่อฝั่ง บน Claude Opus 5.6</p>
+<p class="note">เทียบใช้กับไม่ใช้ ใน session ยาว 30 คำสั่ง ฝั่งละ ${long.runs} รอบ บน Claude Opus 5.6</p>
 <p class="foot"><b>github.com/Kanompung1988/OpenNative</b></p>` };
 }
 
 /** One reply of an interpreter session, word for word: what the person reads and what the conversation holds. */
 function screen(lang) {
-  const PROMPT = 1, { replies: read_, replies_stored: kept } = both.rows[0];
+  const PROMPT = 1, { replies: read_, replies_stored: kept } = both.rows.find((r) => r.arm === 'interpreter' && r.run === 3);
   const prompt = read('benchmarks/session-2/prompts.txt').split('\n---\n')[PROMPT].trim();
   const t = lang === 'en'
     ? { you: 'You type', a: 'On your screen', b: 'In the conversation', as: 'Claude Haiku translates it as Claude writes', bs: 'What Claude writes and reads back', ns: 'tokens if Claude wrote this itself', n: 'tokens' }
