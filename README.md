@@ -85,11 +85,12 @@ flowchart LR
   memory -->|"reread every turn"| claude
 ```
 
-Each paragraph is translated as soon as Claude finishes it, in about 1.3 seconds. A script, not a model, then compares it with the English. It asks for a new translation if:
+Each paragraph is translated as soon as Claude finishes it, in about 1.3 seconds. The translator also gets your latest messages, without code and quotes, so it calls things what you call them. A script, not a model, then compares the result with the English. It asks for a new translation if:
 
 - code, a file name, a link or a number is missing or different
 - text in another script, such as a Thai button label or a name in your data, was changed
 - a line was dropped, or something was added
+- a word came out in a third language
 - a question to you no longer reads as a question
 - it is in the wrong language
 
@@ -100,7 +101,7 @@ The translations are kept with the conversation, so they come back when you resu
 | What | In which language |
 |---|---|
 | **Replies to you** | Yours on the screen, English in the conversation |
-| **Questions with options, plans you approve, emails and posts you asked for** | Yours. Claude writes these itself |
+| **Questions with options, plans you approve, comments in example code, emails and posts you asked for** | Yours. Claude writes these itself |
 | **UI text and messages in your product** | Unchanged. A button that must say `"ยืนยันรับเงิน"` still says it |
 | **Your prompts** | Sent as you typed them, unless you turn on [`/opennative both`](#commands) |
 | **Code comments and commits** | Whatever your repo already uses |
@@ -167,7 +168,6 @@ Good, but not perfect. We asked Claude Sonnet to compare 181 translated replies 
 
 - **Read the English before a risky decision.** `/original` switches the whole conversation to what Claude really wrote, and back.
 - **Text arrives by the paragraph**, because each one is checked before you see it.
-- **Code blocks are not translated.** A comment that Claude writes inside one stays in English.
 - **Short jobs save little.** In our tests the first prompt alone saved 2 to 3 cents. The interpreter's rules take 483 tokens, once per session.
 - **Where we tried it.** On Windows with Claude Code 2.1.358, in the terminal and in the VS Code panel. For the desktop app we only have automated tests, and we haven't used it on macOS or Linux.
 - **Your project will differ.** These are three small projects in Thai. We checked Japanese, Korean, Vietnamese and Chinese on 12 replies each, for accuracy and not for cost.

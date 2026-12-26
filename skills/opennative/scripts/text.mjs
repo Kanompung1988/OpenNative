@@ -120,9 +120,11 @@ export function keep(english) {
   return [...found];
 }
 
-/** Which of those parts a translation lost. */
+const BASES = { สิบหก: 16, สิบ: 10, แปด: 8, สอง: 2 };
+
+/** Which of those parts a translation lost. Thai writes "base 10" in words. */
 export function lost(english, translation) {
-  const target = digits(tidy(translation));
+  const target = digits(tidy(translation)).replace(/(?<=ฐาน)(?:สิบหก|สิบ|แปด|สอง)/g, (word) => ` ${BASES[word]}`);
   const numbers = new Set(target.match(/\d+(?:[.,:]\d+)*/g) || []);
   return keep(english).filter((v) => (/^[\d.,:]+$/.test(v) ? !numbers.has(v) : !target.includes(v)));
 }

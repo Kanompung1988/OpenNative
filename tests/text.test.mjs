@@ -13,6 +13,7 @@ test('lost finds what a translation dropped or changed', () => {
   const english = 'Line 6 of `cart.js` calls getTotal(). See https://example.com/docs, 8 of 9 tests pass.';
   assert.deepEqual(lost(english, 'บรรทัด 6 ของ `cart.js` เรียก getTotal() ดู https://example.com/docs test ผ่าน 8 จาก 9'), []);
   assert.deepEqual(lost(english, 'บรรทัด ๖ ของ `cart.js` เรียก getTotal() ดู https://example.com/docs test ผ่าน ๘ จาก ๙'), [], 'Thai digits are the same number');
+  assert.deepEqual(lost('It works in base 10.', 'ทำงานในระบบเลขฐานสิบ'), [], 'a base is written in words');
   assert.deepEqual(lost(english, 'บรรทัด 7 ของ `cart.ts` เรียก getTotal() ดู https://example.com/docs test ผ่าน 8 จาก 9'), ['`cart.js`', '6']);
 });
 

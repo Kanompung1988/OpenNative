@@ -13,6 +13,8 @@ import { asks, detect, filled, foreign, invented, leftover, lost, loose, mark, p
 const MODEL = 'haiku';
 const OLDEST = [2, 1, 339]; // the first Claude Code where everything here works. Before it the command hook's rules apply
 const PATIENCE = 3; // pieces in a row without any answer from the translator, before Claude takes over again
+const TRIES = 3;
+const PAUSE = 1000; // before asking again when no answer came; Claude Code gives a reply ten seconds of such waits
 const WORDS = 1200; // characters of what the person typed lately that go along with each piece, for their words
 const key = (text) => text.trim();
 
@@ -21,7 +23,7 @@ const RULES = (language) => `The user writes in ${language}, and OpenNative's in
 - Write every reply in English. Don't mention the translation. It carries plain sentences best: say "I suggest fixing X" rather than "I'd fix X", and name what each sentence is about.
 - That includes explanations, summaries and step-by-step guides in a reply, however long and whoever will read them.
 - Say fewer things. English is no reason to write more. After a change: what was wrong or is new, whether the checks passed, and what the user has to decide, in two to five sentences, without headings or a file-by-file list. For a question: the answer, one or two sentences per point, without unasked fixes or offers. Keep every warning, failed or skipped check, and guess that could be wrong. When the user asks for detail or a document, give it in full.
-- Some things reach people as you write them, so write these in ${language} yourself: questions and options you ask through a tool, plans you present for approval, comments in example code inside a reply, and wording the user will send or publish, such as an email or a post. Files keep the language they are in; a new document is in ${language} unless the user asks for another.
+- Some things reach people as you write them, so write these in ${language} yourself: questions and options you ask through a tool, plans you present for approval, and wording the user will send or publish, such as an email or a post. Files keep the language they are in; a new document is in ${language} unless the user asks for another. If the user asks to see code in the reply, its comments are in ${language} too.
 - Text that ships in the product, such as UI labels and messages, stays in its own language.
 - A prompt may reach you in ${language} or already in English. Reply in English to both.
 - When the user quotes your reply, they quote the translation. Match it to what you wrote by meaning.`;
@@ -165,7 +167,7 @@ function flaw(english, translation, words, attempt) {
   // In 6,776 translated lines of our tests, one was this much longer: a note from the translator to the reader.
   if (translation.length > english.length * 1.6 + 40) return 'it held something besides the translation';
   const missing = [...lost(english, translation), ...foreign(english, translation)];
-  if (missing.length) return `these have to be copied exactly: ${missing.join('  ')}`;
+  if (missing.length) return `it left these out, and they have to be in it just as they are: ${missing.join('  ')}`;
   // The second time, words that ask are enough: better a question without its mark than one in English.
   if (questions(translation) < questions(english) && !(attempt && asks(translation, language) >= questions(english))) return 'every question has to stay a question to the reader, with its question mark';
   if (attempt) return '';
@@ -180,24 +182,32 @@ function flaw(english, translation, words, attempt) {
 }
 
 /**
- * Asks for a translation, twice if need be. `flaw` says what is wrong with one, after `tidy` has fixed what a
- * script can fix. `how` goes to the model as it is. Null when neither translation can be used. The second try goes without `earlier`, because that is where words that don't belong in the answer come from.
+ * Asks for a translation, up to three times. `flaw` says what is wrong with one, after `tidy` has fixed what a
+ * script can fix. `how` goes to the model as it is. Null when no translation can be used, or when `isStopped`
+ * says that the person stopped the reply. After the first try `earlier` stays out, because that is where words that
+ * don't belong in the answer come from.
  */
-async function ask($, { system, shots = [], earlier = [], text, flaw, tidy = (t) => t, ...how }) {
+async function ask($, { system, shots = [], earlier = [], text, flaw, tidy = (t) => t, into, isStopped = () => false, ...how }) {
   const say = (role, t) => ({ role, content: [{ type: 'text', text: t }] });
   count.pieces += 1;
-  let note = '', isHeard = false;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  let refused = [], note = '', isHeard = false;
+  for (let attempt = 0; attempt < TRIES; attempt += 1) {
     const history = [...shots, ...(attempt ? [] : earlier)].flatMap(([from, to]) => [say('user', wrap(from)), say('assistant', to)]);
-    const prompt = [...history, say('user', wrap(text) + note)];
+    const prompt = [...history, ...refused, say('user', note + wrap(text))];
     const answer = await $.model.complete({ model: MODEL, system, prompt, maxTokens: 8192, ...how }).catch(() => null);
-    if (!answer?.isAnswered) continue;
+    if (isStopped()) return null;
+    if (!answer?.isAnswered) {
+      if (attempt < TRIES - 1 && silent < PATIENCE) await $.clock.sleep(PAUSE).catch(() => {});
+      continue;
+    }
     isHeard = true;
     silent = 0;
-    const translation = tidy(answer.text.replace(/^\s*<text>\n?|\n?<\/text>\s*$/g, '').trim());
+    const translation = tidy(answer.text.replace(/^\s*<text>\n?|\n?<\/text>\s*$/g, '').trim(), attempt);
     const why = translation ? flaw(translation, attempt) : 'it was empty';
     if (!why) return translation;
-    note = `\n\nTranslate it again. Your last translation can't be used: ${why}.`;
+    // The second try sees what was wrong with the first. If it goes wrong as well, the third starts afresh.
+    refused = translation && !attempt ? [say('user', wrap(text)), say('assistant', translation)] : [];
+    note = `${attempt ? 'An earlier' : 'That'} translation can't be used: ${why}. Translate the whole text into ${into}, and answer with the translation alone.\n\n`;
     count.retried += 1;
   }
   if (!isHeard) silent += 1;
@@ -206,7 +216,7 @@ async function ask($, { system, shots = [], earlier = [], text, flaw, tidy = (t)
 }
 
 /** A part of Claude's reply for the person. `earlier` holds the parts before it, as [English, translation] pairs. */
-async function toThem($, english, earlier) {
+async function toThem($, english, earlier, isStopped) {
   const [, lead, text, tail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(english);
   const prose = text.replace(/```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`\n]+`|https?:\/\/\S+/g, ' ');
   const words = prose.match(/\p{L}{2,}/gu)?.length ?? 0;
@@ -214,9 +224,13 @@ async function toThem($, english, earlier) {
   const translation = await ask($, {
     system: TO_THEM(language, lately), shots: EXAMPLES[language], earlier: earlier.slice(-2), text,
     flaw: (t, attempt) => flaw(text, t, words, attempt),
-    tidy: (t) => TIDY[language]?.(t, text) ?? t,
+    // Some long lines come back as two paragraphs every time, with nothing wrong in them: make those one line again.
+    tidy: (t, attempt) => {
+      const whole = attempt && filled(text) === 1 ? t.replace(/\s*\n\s*/g, ' ') : t;
+      return TIDY[language]?.(whole, text) ?? whole;
+    },
     // A moment's thought halves the mistakes, and takes no longer that anyone would notice.
-    thinking: true, effort: 'low', timeoutMs: 30000,
+    thinking: true, effort: 'low', timeoutMs: 20000, into: NAMES[language], isStopped,
   });
   return translation === null ? english : lead + translation + tail;
 }
@@ -228,7 +242,7 @@ async function toClaude($, typed) {
   if (!detect(bare) || filled(bare.replace(/\[\[\d+\]\]/g, '')) > 1) return null;
   const english = await ask($, {
     system: TO_CLAUDE(language), shots: PROMPT_EXAMPLES[language], text: bare,
-    flaw: (t) => (t === 'KEEP' ? '' : loose(bare, t, language)), timeoutMs: 12000,
+    flaw: (t) => (t === 'KEEP' ? '' : loose(bare, t, language)), timeoutMs: 12000, into: 'English',
   });
   return english === null || english === 'KEEP' ? null : restore(english);
 }
@@ -312,11 +326,12 @@ export const register = (on) => {
     const queue = []; // in the order Claude wrote it: a chunk to pass on, or a piece whose translation to wait for
     const done = []; // [English, translation] of the pieces already shown
     const blocks = []; // the reply's text blocks, with what the person has seen of each in both languages
-    let block = null, held = [], isDone = false, result;
+    let block = null, held = [], isDone = false, isOver = false, result;
+    const isStopped = () => isOver || Boolean(next.signal?.aborted);
 
     const add = (piece) => {
       const item = { block, piece };
-      item.job = toThem($, piece, [...done]).catch(() => piece).then((text) => { item.text = text; });
+      item.job = toThem($, piece, [...done], isStopped).catch(() => piece).then((text) => { item.text = text; });
       queue.push(item);
     };
     const pass = (...chunks) => queue.push(...held.splice(0).concat(chunks).map((chunk) => ({ chunk })));
@@ -336,7 +351,7 @@ export const register = (on) => {
         }
         if (first?.text !== undefined) {
           queue.shift();
-          if (next.signal?.aborted) continue; // stopped by the person: the reply ends where they stopped reading
+          if (isStopped()) continue; // stopped by the person: the reply ends where they stopped reading
           first.block.english += first.piece;
           first.block.native += first.text;
           // After every piece, because an interrupted reply is stored as far as it got.
@@ -374,6 +389,7 @@ export const register = (on) => {
       }
       return result;
     } finally {
+      isOver = true;
       unsaved.push(...blocks.filter((b) => b.english !== b.native).map((b) => [b.english, b.native]));
       if (!isDone) {
         pull.catch(() => {});
