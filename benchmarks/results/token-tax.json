@@ -367,9 +367,9 @@
     }
   },
   "sizes": {
-    "reply_stored": 269,
-    "reply_screen": 569,
-    "interpreter_rules": 483,
+    "reply_stored": 189,
+    "reply_screen": 392,
+    "interpreter_rules": 506,
     "rules": 454,
     "compile_source": 1195,
     "compile_build": 682

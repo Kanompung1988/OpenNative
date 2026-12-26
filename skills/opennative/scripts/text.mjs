@@ -135,9 +135,9 @@ export function foreign(english, translation) {
   return [...new Set(words)].filter((w) => !tidy(translation).includes(w));
 }
 
-/** Latin words in a translation that the English gives no reason for. Only useful for other scripts. */
-export function invented(english, translation) {
-  if (languages(translation).vi) return [];
+/** Latin words in a translation that the English gives no reason for. Vietnamese is written in Latin letters itself. */
+export function invented(english, translation, lang) {
+  if (lang === 'vi') return [];
   const source = english.toLowerCase();
   const words = translation.replace(CODE, ' ').match(/[A-Za-z]{3,}/g) ?? [];
   return [...new Set(words)].filter((w) => !source.includes(w.toLowerCase().slice(0, Math.max(3, Math.ceil(w.length * 0.6)))));

@@ -85,8 +85,8 @@ function post() {
   const { en, th } = tax.example;
   const long = JSON.parse(read('benchmarks/results/session-long-opus-interpreter.json'));
   const drop = (k) => `${Math.round((1 - long.summary.interpreter[k].mean / long.summary.baseline[k].mean) * 100)}%`;
-  if (drop('reply_thai_chars') !== '0%') throw new Error('The picture says the reader gets as much Thai as before.');
-  const stats = [[drop('cost_usd'), 'ค่าใช้จ่ายลดลง<br>รวมค่าแปลแล้ว'], [drop('output_tokens'), 'token ที่ Claude เขียน<br>ลดลง'], ['เท่าเดิม', 'ปริมาณภาษาไทย<br>ที่ได้อ่าน']];
+  if (parseInt(drop('reply_thai_chars'), 10) > 3) throw new Error('The picture says the reader gets nearly as much Thai as before.');
+  const stats = [[drop('cost_usd'), 'ค่าใช้จ่ายลดลง<br>รวมค่าแปลแล้ว'], [drop('output_tokens'), 'token ที่ Claude เขียน<br>ลดลง'], ['แทบเท่าเดิม', 'ปริมาณภาษาไทย<br>ที่ได้อ่าน']];
   return { name: 'post-th', w: 1080, h: 1350, scale: 2, html: `<style>
 body{color:#fff;background:radial-gradient(900px 620px at 0 -6%,rgba(255,214,170,.5),transparent 62%),radial-gradient(900px 700px at 106% 104%,rgba(60,20,60,.6),transparent 62%),linear-gradient(150deg,#ee6a26 0%,#d2461a 52%,#9c2c1c 100%)}
 .arc{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.16)}

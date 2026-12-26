@@ -34,7 +34,7 @@
 </p>
 
 > [!NOTE]
-> **What to expect.** In our three Thai test projects on Claude Opus, cost fell 18% to 27% with the translation included. The longest one, with 30 prompts, saved the most. What you read is a translation: it is a little stiffer than Claude's own Thai and sometimes gets a detail wrong. `/original` shows you the English at any time. [All results and limits](#results)
+> **What to expect.** In our three Thai test projects on Claude Opus, cost fell 20% to 23% with the translation included. The longest one, with 30 prompts, saved the most. What you read is a translation: it is a little stiffer than Claude's own Thai and sometimes gets a detail wrong. `/original` shows you the English at any time. [All results and limits](#results)
 
 ---
 
@@ -69,7 +69,7 @@ npx skills add Kanompung1988/OpenNative
 One real reply from our test, word for word. You see the left side. The conversation holds the right side.
 
 <p align="center">
-  <img src="assets/screen.png" alt="A Thai request and one reply in two languages. On your screen: the full reply in Thai, 569 tokens if Claude wrote it itself. In the conversation: the same reply in English, 269 tokens." width="100%">
+  <img src="assets/screen.png" alt="A Thai request and one reply in two languages. On your screen: the full reply in Thai, 392 tokens if Claude wrote it itself. In the conversation: the same reply in English, 189 tokens." width="100%">
 </p>
 
 ## How it works
@@ -80,7 +80,7 @@ flowchart LR
   claude -->|"one paragraph at a time"| haiku["Claude Haiku<br/>translates"]
   haiku --> check{"Script checks<br/>the paragraph"}
   check -->|"pass"| screen["Your screen<br/>in your language"]
-  check -->|"fail twice"| english["That paragraph<br/>in English"]
+  check -->|"fail 3 times"| english["That paragraph<br/>in English"]
   claude --> memory[("Conversation<br/>in English")]
   memory -->|"reread every turn"| claude
 ```
@@ -94,26 +94,26 @@ Each paragraph is translated as soon as Claude finishes it, in about 1.3 seconds
 - a question to you no longer reads as a question
 - it is in the wrong language
 
-If the second try fails too, you see that paragraph in English, so nothing is ever hidden. And if the translator stops answering altogether, Claude goes back to writing your language itself.
+If the third try fails too, you see that paragraph in English, so nothing is ever hidden. That is rare: in our latest tests it happened to 2 of about 1,700 paragraphs. And if the translator stops answering altogether, Claude goes back to writing your language itself.
 
 The translations are kept with the conversation, so they come back when you resume it. The interpreter is one [file](hooks/interpreter.js) and its checks are in [another](skills/opennative/scripts/text.mjs).
 
 | What | In which language |
 |---|---|
 | **Replies to you** | Yours on the screen, English in the conversation |
-| **Questions with options, plans you approve, comments in example code, emails and posts you asked for** | Yours. Claude writes these itself |
+| **Questions with options, plans you approve, comments in code you asked to see, emails and posts you asked for** | Yours. Claude writes these itself |
 | **UI text and messages in your product** | Unchanged. A button that must say `"ยืนยันรับเงิน"` still says it |
 | **Your prompts** | Sent as you typed them, unless you turn on [`/opennative both`](#commands) |
 | **Code comments and commits** | Whatever your repo already uses |
 
 ## Results
 
-Three small Thai coding projects in Claude Code on Opus 5.6, each run five times with the interpreter and five times without, side by side. A script checked the finished work. The cost includes the translation, which was 0.5 to 3 cents per session.
+Three small Thai coding projects in Claude Code on Opus 5.6, each run five times with the interpreter and five times without, side by side. A script checked the finished work. The cost includes the translation, which was 0.7 to 5 cents per session.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/result-dark.svg">
-    <img src="assets/result-light.svg" width="100%" alt="30-prompt project on Claude Opus: cost down 27% from $2.22 to $1.62 with the translation included, tokens Claude writes down 38% from 48,030 to 29,570, Thai characters you read about the same, 22,740 and 22,660. Checks passed: 140 of 140 without, 139 of 140 with.">
+    <img src="assets/result-light.svg" width="100%" alt="30-prompt project on Claude Opus: cost down 23% from $2.20 to $1.69 with the translation included, tokens Claude writes down 35% from 47,900 to 31,200, Thai characters you read about the same, 22,970 and 22,550. Checks passed: 140 of 140 on both sides.">
   </picture>
 </p>
 
@@ -121,56 +121,71 @@ Three small Thai coding projects in Claude Code on Opus 5.6, each run five times
 
 | Change with the interpreter | Cost | Tokens Claude writes | Thai you read | Time | Checks passed |
 |---|--:|--:|--:|--:|--:|
-| **Long session**, Python, 30 prompts | **−27%** | **−38%** | 0% | −15% | 139/140, and 140/140 without |
-| **JavaScript**, 7 prompts | **−24%** | **−40%** | −12% | −18% | 40/40 on both sides |
-| **Python**, 6 prompts | **−18%** | **−36%** | +2% | −13% | 50/50 on both sides |
+| **Long session**, Python, 30 prompts | **−23%** | **−35%** | −2% | −12% | 140/140 on both sides |
+| **JavaScript**, 7 prompts | **−21%** | **−34%** | −11% | −11% | 40/40 on both sides |
+| **Python**, 6 prompts | **−20%** | **−37%** | −8% | −17% | 50/50 on both sides |
 
-In all three, every session with the interpreter cost less than every session without it. The one failed check was a final summary that explained a new feature only in an English code comment.
+In all three, every session with the interpreter cost less than every session without it. Results move a little from one set of runs to the next: two earlier sets of five long sessions, made while we built this version, came out 26% and 27% cheaper.
 
 Not all of this comes from the language. Claude tends to say more in English than in Thai, so the interpreter also asks it to say fewer things and to keep every warning and failed check.
 
 **Does it still pay in a long session?**
 
-Yes, and the saving grows with every prompt.
+Yes. The amount you save grows with every prompt, and stays close to a quarter of the cost.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/growth-dark.svg">
-    <img src="assets/growth-light.svg" width="100%" alt="Cost of a session as it grows: after 10 prompts $0.66 without and $0.50 with, 25% less; after 20 prompts $1.32 without and $0.96 with, 27% less; after 30 prompts $2.22 without and $1.62 with, 27% less.">
+    <img src="assets/growth-light.svg" width="100%" alt="Cost of a session as it grows: after 10 prompts $0.66 without and $0.50 with, 24% less; after 20 prompts $1.30 without and $0.98 with, 25% less; after 30 prompts $2.20 without and $1.69 with, 23% less.">
   </picture>
 </p>
 
-Claude rereads the whole conversation every time it answers, so a shorter history is worth more later on. After 5 prompts it adds less than half of what the shorter replies save. After 30 it adds more than two thirds.
+Claude rereads the whole conversation every time it answers, so a shorter history is worth more later on. After 5 prompts it adds less than half of what the shorter replies save. After 30 it adds two thirds.
 
 | US cents saved so far | Shorter replies | Shorter history | Translation | Total |
 |---|--:|--:|--:|--:|
-| After 5 prompts | 6.6 | 2.8 | −0.4 | **9.0** |
-| After 10 | 11.7 | 5.3 | −0.8 | **16.3** |
-| After 20 | 22.6 | 13.9 | −1.5 | **35.1** |
-| After 30 | 36.9 | 25.4 | −2.9 | **59.4** |
+| After 5 prompts | 6.4 | 2.7 | −0.5 | **8.6** |
+| After 10 | 11.6 | 5.2 | −1.0 | **15.9** |
+| After 20 | 21.9 | 12.4 | −2.2 | **32.0** |
+| After 30 | 33.4 | 22.4 | −4.7 | **51.1** |
+
+**What about other work, languages and models?**
+
+We tried six more combinations. In each of them, too, every session with the interpreter cost less than every session without it.
+
+| Change with the interpreter | Runs per side | Cost | Tokens Claude writes | Text you read | Checks passed |
+|---|--:|--:|--:|--:|--:|
+| **Mostly questions**, Thai, Opus 5.6 | 5 | **−20%** | −37% | +17% | 55/55 on both sides |
+| **Korean**, Python, Opus 5.6 | 3 | **−28%** * | −42% | −14% | 30/30 on both sides |
+| **Vietnamese**, Python, Opus 5.6 | 3 | **−12%** | −27% | −6% | 30/30 on both sides |
+| **Sonnet 5.6**, Thai, 30 prompts | 3 | **−30%** | −40% | −12% | 84/84 on both sides |
+| **Sonnet 5.6**, Thai, Python | 3 | **−24%** | −39% | −8% | 30/30, and 27/30 without |
+| **Sonnet 5.6**, Thai, JavaScript | 3 | **−16%** | −35% | −24% | 24/24 on both sides |
+
+<sub>* One of the three Korean sessions without the interpreter wrote far more than the other two. Without it, cost fell 10% and tokens 27%. The two sides of these six ran on the same day but not at the same time, so we don't compare how long they took.</sub>
 
 **Can't I just ask for short answers?**
 
-You can, and it also saves. But then you get less to read. We tested the instruction `ตอบสั้นๆ กระชับ เป็นภาษาไทย` ("answer briefly, to the point, in Thai") on two of the projects in an earlier run:
+You can, and it also saves. But then you get less to read. We tested the instruction `ตอบสั้นๆ กระชับ เป็นภาษาไทย` ("answer briefly, to the point, in Thai") on two of the projects, in an earlier run:
 
 | Compared with plain Claude | Interpreter | "Answer briefly" |
 |---|--:|--:|
-| Tokens Claude writes, Python | **−36%** | −20% |
-| Tokens Claude writes, JavaScript | **−40%** | −22% |
-| Thai you read, Python | **+2%** | −28% |
-| Thai you read, JavaScript | **−12%** | −28% |
+| Tokens Claude writes, Python | **−37%** | −20% |
+| Tokens Claude writes, JavaScript | **−34%** | −22% |
+| Thai you read, Python | **−8%** | −28% |
+| Thai you read, JavaScript | **−11%** | −28% |
 
 **How good is the translation?**
 
-Good, but not perfect. We asked Claude Sonnet to compare 181 translated replies from our test sessions with the English and report anything that would mislead a reader. It found 19 problems, about one in every ten replies. Most were small, such as "cannot take orders" turning into "cannot place an order". One was serious: advice for one case ended up attached to the opposite case. A model did this check, so treat it as a good sign and not as proof.
+Good, but not perfect. We asked Claude Sonnet to compare every translated reply from our latest Thai sessions, 260 in all, with the English and report anything that would mislead a reader. It found 28 problems, about one in every nine replies. Most were small, such as a word that went missing. Seven were serious, about one in every 37 replies. In two of those, "I" and "you" were swapped, so something Claude had done or recommended read as if it came from you. In 18 Korean replies it found nothing. In 18 Vietnamese ones it found two paragraphs left in English. A model did this check, so treat it as a sign and not as proof.
 
 **Limits**
 
 - **Read the English before a risky decision.** `/original` switches the whole conversation to what Claude really wrote, and back.
 - **Text arrives by the paragraph**, because each one is checked before you see it.
-- **Short jobs save little.** In our tests the first prompt alone saved 2 to 3 cents. The interpreter's rules take 483 tokens, once per session.
+- **Short jobs save little.** In our tests the first prompt alone saved 1 to 2 cents. The interpreter's rules take 506 tokens, once per session.
 - **Where we tried it.** On Windows with Claude Code 2.1.358, in the terminal and in the VS Code panel. For the desktop app we only have automated tests, and we haven't used it on macOS or Linux.
-- **Your project will differ.** These are three small projects in Thai. We checked Japanese, Korean, Vietnamese and Chinese on 12 replies each, for accuracy and not for cost.
+- **Your project will differ.** These are small projects, most of them in Thai. Korean and Vietnamese had three sessions each. Japanese and Chinese we only checked for accuracy, on 12 replies each. We have not tested the other languages in real sessions.
 
 <details>
 <summary><b>Results for the simpler mode, with shorter replies</b></summary>
@@ -275,6 +290,7 @@ pip install tokenizers tiktoken regex
 python benchmarks/token_tax.py                # token counts per language and model
 python benchmarks/ab.py --session session-2   # the A/B test: 20 real sessions on your plan
 python benchmarks/ab.py --session session-long --arms baseline interpreter   # 10 sessions of 30 prompts
+python benchmarks/ab.py --session session-2 --language ko --arms baseline interpreter --runs 3   # in Korean, or vi for Vietnamese
 python benchmarks/split.py benchmarks/results/session-long-opus-interpreter.json   # where the saving comes from
 ```
 

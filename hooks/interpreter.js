@@ -177,7 +177,7 @@ function flaw(english, translation, words, attempt) {
   if (/\bI(?:['’]d| would)\b/.test(english) && SUGGESTS[language]?.test(translation) === false) return '"I\'d" is a suggestion here, so say that the assistant suggests it';
   const others = stray(english, translation, language);
   if (others.length) return `these are not words in ${NAMES[language]} or English: ${others.join('  ')}`;
-  const odd = invented(english, translation);
+  const odd = invented(english, translation, language);
   return odd.length ? `these words are not in the text: ${odd.join('  ')}` : '';
 }
 

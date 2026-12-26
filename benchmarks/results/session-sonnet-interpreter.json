@@ -1,0 +1,640 @@
+{
+ "date": "2026-12-26",
+ "session": "session",
+ "language": "th",
+ "model": "sonnet",
+ "runs": 3,
+ "summary": {
+  "baseline": {
+   "checks_passed": 24,
+   "checks": 24,
+   "cost_usd": {
+    "mean": 0.2949,
+    "min": 0.276,
+    "max": 0.3062
+   },
+   "output_tokens": {
+    "mean": 11803,
+    "min": 10946,
+    "max": 12418
+   },
+   "input_tokens": {
+    "mean": 831716.3333,
+    "min": 761806,
+    "max": 869260
+   },
+   "reply_thai_chars": {
+    "mean": 4899.6667,
+    "min": 4706,
+    "max": 5094
+   },
+   "tool_thai_chars": {
+    "mean": 130,
+    "min": 130,
+    "max": 130
+   },
+   "seconds": {
+    "mean": 81.1667,
+    "min": 76.0,
+    "max": 84.3
+   }
+  },
+  "interpreter": {
+   "checks_passed": 24,
+   "checks": 24,
+   "cost_usd": {
+    "mean": 0.2482,
+    "min": 0.2414,
+    "max": 0.2589
+   },
+   "output_tokens": {
+    "mean": 7664.3333,
+    "min": 7392,
+    "max": 8097
+   },
+   "input_tokens": {
+    "mean": 821914.3333,
+    "min": 781638,
+    "max": 865924
+   },
+   "reply_thai_chars": {
+    "mean": 3728.3333,
+    "min": 3403,
+    "max": 4065
+   },
+   "tool_thai_chars": {
+    "mean": 131,
+    "min": 130,
+    "max": 133
+   },
+   "seconds": {
+    "mean": 139.1,
+    "min": 92.1,
+    "max": 228.2
+   }
+  }
+ },
+ "rows": [
+  {
+   "arm": "baseline",
+   "run": 0,
+   "passed": 8,
+   "checks": 8,
+   "failures": [],
+   "cost_usd": 0.3062,
+   "other_models_usd": 0.0003,
+   "output_tokens": 12418,
+   "input_tokens": 864083,
+   "cache_write_first": 9443,
+   "reply_thai_chars": 4706,
+   "tool_thai_chars": 130,
+   "seconds": 84.3,
+   "by_prompt": [
+    {
+     "input": 6,
+     "cache_write": 9443,
+     "cache_read": 111427,
+     "output": 2139,
+     "claude_usd": 0.070317,
+     "translation_usd": 0.000289,
+     "requests": 3
+    },
+    {
+     "input": 4,
+     "cache_write": 1997,
+     "cache_read": 40539,
+     "output": 1675,
+     "claude_usd": 0.0288,
+     "translation_usd": 0.0,
+     "requests": 1
+    },
+    {
+     "input": 8,
+     "cache_write": 3954,
+     "cache_read": 132471,
+     "output": 2641,
+     "claude_usd": 0.055489,
+     "translation_usd": 0.0,
+     "requests": 5
+    },
+    {
+     "input": 10,
+     "cache_write": 2957,
+     "cache_read": 190457,
+     "output": 1718,
+     "claude_usd": 0.048074,
+     "translation_usd": 0.0,
+     "requests": 8
+    },
+    {
+     "input": 8,
+     "cache_write": 2707,
+     "cache_read": 150815,
+     "output": 1746,
+     "claude_usd": 0.043386,
+     "translation_usd": 0.0,
+     "requests": 6
+    },
+    {
+     "input": 8,
+     "cache_write": 2934,
+     "cache_read": 158816,
+     "output": 1536,
+     "claude_usd": 0.042994,
+     "translation_usd": 0.0,
+     "requests": 7
+    },
+    {
+     "input": 4,
+     "cache_write": 430,
+     "cache_read": 55088,
+     "output": 963,
+     "claude_usd": 0.016867,
+     "translation_usd": 0.0,
+     "requests": 1
+    }
+   ],
+   "replies": [
+    "`src/cache.mjs` เป็น cache ในหน่วยความจำแบบมีวันหมดอายุ (TTL) จุดที่น่าห่วงที่สุดตอนคนเข้าพร้อมกันคือ **cache stampede**\n\n## การทำงาน\n\n`cached(key, ttlMs, load)` ทำตามนี้:\n\n1. หา `key` ใน `store` ซึ่งเป็น `Map` ตัวเดียวที่ใช้ร่วมกันทั้ง process (บรรทัด 4)\n2. ถ้าเจอและยังไม่หมดอายุ คืนค่าเดิมทันที (บรรทัด 5)\n3. ถ้าไม่เจอหรือหมดอายุ เรียก `load()` แล้วรอผล (บรรทัด 6)\n4. เก็บผลไว้ โดย TTL เริ่มนับ**หลังโหลดเสร็จ** แล้วคืนค่า (บรรทัด 7–8)\n\n## จุดที่น่าจะพังตอน request เยอะ\n\n**1. Cache stampede (หนักสุด)**\n`store.set` เกิดหลัง `await load()` เสร็จแล้วเท่านั้น ระหว่างนั้น request อื่นที่ขอ key เดียวกันจะเห็นว่ายังไม่มีข้อมูล และเรียก `load()` ซ้ำกันหมด\n\nตัวอย่าง: มี 100 request/วินาที และ `load()` ใช้เวลา 500ms จะมีการโหลดซ้ำราว 50 ครั้งทุกครั้งที่ key หมดอายุ ถ้า `load()` คือ query ฐานข้อมูล ฐานข้อมูลจะโดนกระแทกเป็นระลอก และยิ่งช้าลง การโหลดซ้ำก็ยิ่งเยอะ\n\n**2. ข้อมูลเก่าเขียนทับข้อมูลใหม่**\nสืบเนื่องจากข้อ 1: request A เริ่มโหลดก่อน, B เริ่มทีหลังและได้ข้อมูลใหม่กว่า ถ้า B เสร็จก่อน แล้ว A เสร็จตาม ค่าเก่าของ A จะทับของ B และอยู่ต่อไปอีกเต็ม TTL\n\n**3. ตอน `load()` ล้มเหลว**\nerror ถูกโยนกลับไปโดยไม่เก็บอะไรไว้ request ถัดไปจึงลองใหม่ทันที ถ้าปลายทางกำลังล่ม ก็จะโดนยิงซ้ำไม่หยุด นอกจากนี้ยังไม่มี timeout ถ้า `load()` ค้าง request ที่เข้ามาใหม่ก็จะเปิดการโหลดค้างเพิ่มไปเรื่อยๆ\n\n## ความเสี่ยงอื่น (ไม่ได้เกิดจากการเข้าพร้อมกันโดยตรง)\n\n- **หน่วยความจำโตเรื่อยๆ:** entry ที่หมดอายุไม่เคยถูกลบ และไม่จำกัดจำนวน ถ้า key มาจาก user id หรือ query string จะเป็นปัญหาเมื่อรันไปนานๆ\n- **ค่าที่แชร์กัน:** ถ้าคืน object ออกไปแล้วผู้เรียกแก้มัน request อื่นจะเห็นค่าที่ถูกแก้ด้วย\n- **หลาย instance:** แต่ละ process มี cache ของตัวเอง ค่าจึงอาจไม่ตรงกัน\n\n## แนวทางแก้ (ยังไม่ได้แตะโค้ด)\n\nข้อ 1 และ 2 แก้พร้อมกันได้ด้วยการเก็บ **promise ที่กำลังโหลดอยู่** ไว้ใน `Map` อีกตัว เพื่อให้ request ที่ขอ key เดียวกันรอผลร่วมกัน แล้วลบ promise ออกเมื่อเสร็จ ไม่ว่าจะสำเร็จหรือล้มเหลว วิธีนี้ควรทำคู่กับ timeout เพราะถ้า promise ค้าง ทุกคนที่รอ key นั้นจะค้างตาม\n\nทั้งหมดนี้มาจากการอ่านโค้ด ยังไม่ได้รันทดสอบ และผมค้นไม่เจอจุดที่เรียก `cached()` ในโปรเจกต์ จึงยังบอกไม่ได้ว่าข้อไหนกระทบการใช้งานจริงแค่ไหน",
+    "แบบหลักๆ มี 5 แบบ ผมแนะนำ **แบบที่ 1**\n\n| แบบ | วิธีทำ | ข้อดี | ข้อเสีย |\n|---|---|---|---|\n| **1. แยก Map เก็บ promise ที่กำลังโหลด** | request ที่มาทีหลังรอ promise เดียวกัน | แก้น้อย ผู้เรียกใช้เหมือนเดิม | กันซ้ำได้แค่ใน process เดียว |\n| **2. เก็บ promise ลง `store` เลย** | `set` ก่อนโหลดเสร็จ | ใช้ Map เดียว โค้ดสั้น | ต้องจัดการเองให้ลบเมื่อ error และเริ่มนับ TTL หลังโหลดเสร็จ |\n| **3. Stale-while-revalidate** | หมดอายุแล้วคืนค่าเก่าก่อน แล้วโหลดใหม่เบื้องหลัง | แทบไม่มีใครต้องรอ | ได้ข้อมูลเก่าได้ และยังต้องใช้แบบ 1 กันโหลดซ้ำ |\n| **4. รีเฟรชก่อนหมดอายุ** | ตั้งเวลาโหลดล่วงหน้า หรือสุ่มให้บาง request โหลดก่อน | ลดการกระแทกตอนหมดอายุ | ไม่รับประกันว่าจะไม่ซ้ำ และไม่ช่วยตอน cache ยังว่าง |\n| **5. Lock กลาง (เช่น Redis)** | ให้ instance เดียวเป็นคนโหลด | กันซ้ำข้าม instance ได้ | ต้องมีระบบเพิ่ม และต้องให้ instance อื่นเข้าถึงผลลัพธ์ได้ด้วย |\n\n## แบบที่แนะนำ\n\n```js\nconst store = new Map();\nconst inflight = new Map();\n\nexport async function cached(key, ttlMs, load) {\n  const hit = store.get(key);\n  if (hit && hit.expires > Date.now()) return hit.value;\n\n  let pending = inflight.get(key);\n  if (!pending) {\n    pending = Promise.resolve()\n      .then(load)\n      .then((value) => {\n        store.set(key, { value, expires: Date.now() + ttlMs });\n        return value;\n      })\n      .finally(() => inflight.delete(key));\n    inflight.set(key, pending);\n  }\n  return pending;\n}\n```\n\nเหตุผลที่เลือก:\n- แก้ได้ทั้งการโหลดซ้ำ และค่าเก่าเขียนทับค่าใหม่ เพราะแต่ละ key มีการโหลดได้ทีละหนึ่ง\n- ถ้า `load()` ล้มเหลว ทุกคนที่รออยู่จะได้ error เดียวกัน แล้ว request ถัดไปลองใหม่ได้ ไม่มี error ค้างใน cache\n\nสิ่งที่ต้องระวังคือ ถ้า `load()` ค้าง request ของ key นั้นจะค้างตามกันหมด จึงควรใส่ timeout ใน `load()` เช่น `AbortSignal.timeout()` กับ `fetch`\n\nถ้าภายหลังพบว่าคนต้องรอนานตอน cache หมดอายุ ค่อยต่อยอดเป็นแบบ 3 ส่วนแบบ 5 ควรทำเมื่อรันหลาย instance และการโหลดซ้ำ instance ละครั้งยังหนักเกินไป\n\nโค้ดนี้ยังไม่ได้เขียนลงไฟล์หรือรันทดสอบ ถ้าจะให้แก้จริง ผมจะเพิ่มเทสต์ที่ยิงพร้อมกันหลาย request แล้วตรวจว่า `load()` ถูกเรียกครั้งเดียว",
+    "แก้ `src/cache.mjs` แล้ว request ที่ขอ key เดียวกันพร้อมกันจะเรียก `load()` ครั้งเดียว และถ้าโหลดพัง รอบต่อไปจะลองใหม่\n\nผมใช้แบบที่ 1 ที่แนะนำไว้ คือเพิ่ม `Map` ชื่อ `inflight` เก็บ promise ที่กำลังโหลด แล้ว `.finally()` จะลบออกทั้งตอนสำเร็จและล้มเหลว error จึงไม่ค้างใน cache ส่วนวิธีเรียก `cached()` เหมือนเดิม\n\nทดสอบแล้วผ่านทุกข้อ:\n- ยิง 100 request พร้อมกัน `load()` ถูกเรียก 1 ครั้ง และทุก request ได้ค่าเดียวกัน\n- เรียกซ้ำภายใน TTL ใช้ค่าจาก cache\n- ยิง 10 request ตอน `load()` พัง ถูกเรียก 1 ครั้ง ทุก request ได้ error แล้วรอบถัดไปโหลดใหม่ได้\n- `load()` ที่ throw แบบ synchronous ก็ลองใหม่ได้เหมือนกัน\n\nไฟล์เทสต์อยู่นอกโปรเจกต์ที่ `<temp>/cache.test.mjs` ถ้าอยากเก็บไว้ ผมย้ายเข้าโปรเจกต์ให้ได้\n\nยังมีอีกสองเรื่องที่รอบนี้ไม่ได้แก้:\n- ถ้า `load()` ค้างไม่จบ request ของ key นั้นจะค้างตามกันหมด จึงควรมี timeout ใน `load()`\n- entry ที่หมดอายุยังไม่ถูกลบออกจาก `store`",
+    "แก้แล้ว และ `node test-report.mjs` ผ่าน (`ok`) มีสาเหตุสองอย่างแยกกัน\n\n**1. ส่วนลด** (`src/orders.mjs:7`)\n`discountPercent` ถูกเอาไปลบเป็นจำนวนเงินตรงๆ เช่น ยอด 500 ลด 10% ได้ 490 ทั้งที่ควรได้ 450 ตอนนี้คิดเป็นเปอร์เซ็นต์ของยอดแล้ว จุดนี้อยู่ใน `orderTotal()` ไม่ใช่ใน `report.mjs` และเท่าที่ค้นในโปรเจกต์ มีแค่รายงานนี้ที่เรียกใช้\n\n**2. ออเดอร์ยกเลิก** (`src/report.mjs:7`)\nโค้ดเช็ก `'canceled'` (l ตัวเดียว) แต่ข้อมูลในเทสต์ใช้ `'cancelled'` (l สองตัว) ออเดอร์ที่ยกเลิกจึงถูกนับเป็นรายได้ ตอนนี้เช็ก `'cancelled'` แล้ว\n\n**ควรเช็กกับข้อมูลจริง:** ผมยึดตัวสะกดตามเทสต์ ถ้าในระบบจริงมีบางรายการเป็น `'canceled'` ด้วย รายการพวกนั้นจะกลับมาถูกนับ ลองดูค่า `status` ทั้งหมดในฐานข้อมูล ถ้ามีทั้งสองแบบ ผมแก้ให้ข้ามทั้งคู่ได้\n\nถ้าเคยส่งตัวเลขจากรายงานนี้ให้บัญชีไปแล้ว ควรรันใหม่สำหรับเดือนที่มีออเดอร์ส่วนลดหรือยกเลิก แล้วเทียบกับยอดของบัญชีอีกรอบ",
+    "เพิ่ม validation ใน `validateSignup` (`src/signup.mjs`) แล้ว คืน error แยกตาม field (`email`, `password`, `phone`) และคืน `{}` เมื่อไม่มี error ทดสอบแล้วผ่าน\n\nข้อความของ `phone` ที่ผมตั้งให้คือ **\"กรุณากรอกเบอร์โทรศัพท์เป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0\"**\n\nกรณีที่โจทย์ไม่ได้ระบุ ผมตัดสินไว้แบบนี้:\n- **ไม่กรอกเบอร์:** `undefined`, `null` และ `''` ไม่ถือเป็น error\n- **เบอร์มีขีดหรือช่องว่าง:** เช่น `081-234-5678` ถือว่าผิด ถ้าอยากให้ผู้ใช้พิมพ์แบบนี้ได้ ต้องตัดขีดและช่องว่างออกก่อนตรวจ\n- **ไม่ส่ง `email` หรือ `password` มาเลย:** ขึ้น error ของ field นั้น\n- **อีเมล:** ตรวจแค่ว่ามี `@` ตามโจทย์ ค่าอย่าง `@` เฉยๆ จึงยังผ่าน",
+    "เพิ่มคำสั่ง `search` และ `stats` ใน `src/todo.mjs` แล้ว เพิ่มเทสต์ใน `test-todo.mjs` และรัน `node test-todo.mjs` ผ่าน (`ok`)\n\n- `node src/todo.mjs search <คำ>` ค้นแบบไม่สนตัวพิมพ์เล็กใหญ่ แสดงผลรูปแบบเดียวกับ `list`\n- `node src/todo.mjs stats` แสดงแบบ `1/2 done` และ `0/0 done` เมื่อไม่มีรายการ\n\nเลขหน้ารายการในผล `search` เป็น**เลขเดิมจาก `list`** ไม่ได้นับใหม่จาก 1 เช่น ค้น \"กาแฟ\" จะได้ `2. [ ] ซื้อกาแฟ` จึงเอาเลขไปใช้กับ `done` ต่อได้เลย\n\nถ้าสั่ง `search` โดยไม่ใส่คำ จะแสดงทุกรายการ",
+    "**สรุปงานที่แก้วันนี้**\n\n**1. Cache (`src/cache.mjs`)**\n- request ที่ขอ key เดียวกันพร้อมกันจะโหลดแค่ครั้งเดียว (ภายใน process เดียว)\n- ถ้าโหลดพัง รอบถัดไปลองใหม่ได้\n\n**2. ยอดรายงานรายได้ไม่ตรงกับบัญชี**\n- ส่วนลดเปอร์เซ็นต์ถูกลบเป็นจำนวนเงิน แก้ที่ `src/orders.mjs`\n- ออเดอร์ยกเลิกถูกนับเป็นรายได้เพราะสะกด `cancelled` ไม่ตรง แก้ที่ `src/report.mjs`\n\n**3. ฟอร์มสมัครสมาชิก (`src/signup.mjs`)**\n- ตรวจอีเมล รหัสผ่าน (อย่างน้อย 8 ตัว) และเบอร์โทร (ไม่บังคับ แต่ถ้ากรอกต้องเป็นเลข 10 หลักขึ้นต้นด้วย 0)\n\n**4. Todo CLI (`src/todo.mjs`)**\n- เพิ่มคำสั่ง `search` และ `stats` พร้อมเทสต์ใน `test-todo.mjs`\n\n**การทดสอบ:** `test-report.mjs` และ `test-todo.mjs` ผ่าน ส่วน cache และ signup ทดสอบด้วยสคริปต์ชั่วคราวผ่านแล้ว แต่ยังไม่มีเทสต์ในโปรเจกต์\n\n**สิ่งที่ต้องตามต่อ**\n- เช็กว่าข้อมูลจริงมี status ที่สะกด `canceled` ด้วยหรือไม่\n- ถ้าเคยส่งตัวเลขรายงานให้บัญชี ให้รันใหม่แล้วเทียบยอดอีกรอบ\n- cache ยังไม่มี timeout ตอนโหลดค้าง และยังไม่ลบ entry ที่หมดอายุ"
+   ]
+  },
+  {
+   "arm": "interpreter",
+   "run": 0,
+   "passed": 8,
+   "checks": 8,
+   "failures": [],
+   "cost_usd": 0.2589,
+   "other_models_usd": 0.0066,
+   "output_tokens": 8097,
+   "input_tokens": 865924,
+   "cache_write_first": 10682,
+   "reply_thai_chars": 4065,
+   "tool_thai_chars": 133,
+   "seconds": 228.2,
+   "by_prompt": [
+    {
+     "input": 6,
+     "cache_write": 10682,
+     "cache_read": 103703,
+     "output": 1022,
+     "claude_usd": 0.06333,
+     "translation_usd": 0.002511,
+     "requests": 3
+    },
+    {
+     "input": 4,
+     "cache_write": 861,
+     "cache_read": 38317,
+     "output": 553,
+     "claude_usd": 0.012814,
+     "translation_usd": 0.00164,
+     "requests": 1
+    },
+    {
+     "input": 8,
+     "cache_write": 2120,
+     "cache_read": 119164,
+     "output": 1442,
+     "claude_usd": 0.034832,
+     "translation_usd": 0.000724,
+     "requests": 4
+    },
+    {
+     "input": 14,
+     "cache_write": 3585,
+     "cache_read": 256219,
+     "output": 1754,
+     "claude_usd": 0.05753,
+     "translation_usd": 0.000863,
+     "requests": 9
+    },
+    {
+     "input": 8,
+     "cache_write": 1659,
+     "cache_read": 136040,
+     "output": 1086,
+     "claude_usd": 0.031116,
+     "translation_usd": 0.000566,
+     "requests": 4
+    },
+    {
+     "input": 8,
+     "cache_write": 2680,
+     "cache_read": 141492,
+     "output": 1222,
+     "claude_usd": 0.037105,
+     "translation_usd": 0.000292,
+     "requests": 7
+    },
+    {
+     "input": 4,
+     "cache_write": 128,
+     "cache_read": 49222,
+     "output": 1018,
+     "claude_usd": 0.015622,
+     "translation_usd": 0.0,
+     "requests": 1
+    }
+   ],
+   "replies": [
+    "`cached(key, ttlMs, load)` ใน `src/cache.mjs` เก็บผลลัพธ์ไว้ใน `Map` ในหน่วยความจำ ถ้า `key` มีค่าที่ยังไม่หมดอายุ ฟังก์ชันจะคืนค่าที่เก็บไว้ ถ้าไม่มี ฟังก์ชันจะเรียก `load()` รอผลลัพธ์ เก็บไว้เป็นเวลา `ttlMs` มิลลิวินาที แล้วคืนค่านั้น\n\nจุดอ่อนเมื่อมี request เข้ามาพร้อมกันจำนวนมากมีดังนี้:\n\n1. **Cache stampede (ปัญหาหลัก):** ฟังก์ชันจะเก็บค่าก็ต่อเมื่อ `load()` ทำงานเสร็จแล้ว (บรรทัด 6–7) ถ้ามี request 500 ตัวขอ key เดียวกันตอนที่ key ไม่มีอยู่หรือหมดอายุแล้ว ทุกตัวจะ miss และ `load()` จะถูกเรียก 500 ครั้ง ซึ่งอาจทำให้ database หรือ API ที่อยู่ข้างหลังโหลดหนักเกินไป โดยเฉพาะตอนที่ key ยอดนิยมเพิ่งหมดอายุ\n2. **ข้อมูลเก่าอาจเขียนทับข้อมูลใหม่:** เมื่อมีการเรียก `load()` หลายครั้งสำหรับ key เดียวกัน การเรียกที่เสร็จทีหลังสุดจะเป็นค่าที่ถูกเก็บ การเรียกที่ช้าและเริ่มก่อนจึงอาจเขียนทับค่าที่สดกว่าได้\n3. **ความล้มเหลวทำให้โหลดเพิ่ม:** ถ้า `load()` throw ขึ้นมา จะไม่มีการเก็บค่าอะไรเลย ดังนั้น request ที่ตามมาทุกตัวจะเรียก backend ที่พังอยู่ซ้ำอีก ถ้า `load()` ค้าง request ที่รออยู่จะสะสมขึ้นเรื่อยๆ เพราะฟังก์ชันไม่มี timeout\n4. **หน่วยความจำอาจโตขึ้นเรื่อยๆ:** entry ที่หมดอายุแล้วไม่เคยถูกลบ และ `Map` ก็ไม่มีการจำกัดขนาด เรื่องนี้สำคัญเมื่อ key มีความหลากหลายมาก เช่น มี key ต่อผู้ใช้หนึ่งคน หรือต่อ query string หนึ่งค่า\n\nผมแนะนำให้แก้ปัญหา stampede ก่อน โดยเก็บ promise ที่กำลังรออยู่ของแต่ละ key ไว้ เพื่อให้ request ที่เข้ามาพร้อมกันใช้การเรียก `load()` ครั้งเดียวร่วมกัน และลบ promise นั้นออกถ้าการโหลดล้มเหลว การเปลี่ยนแปลงนี้ช่วยป้องกันปัญหาการเขียนทับกันภายในโปรเซสเดียวได้ด้วย แต่ไม่ได้แก้เรื่องการเรียกที่ค้างหรือหน่วยความจำที่โตขึ้น และแต่ละโปรเซสมี cache ของตัวเอง ดังนั้นถ้ารันหลาย instance ก็ยังจะมี `load()` อย่างน้อยหนึ่งครั้งต่อ instance\n\nไม่พบจุดที่เรียกใช้ `cached` ในโปรเจกต์ ดังนั้นความรุนแรงของแต่ละจุดขึ้นอยู่กับ key, traffic และฟังก์ชัน `load()` ของคุณ ผมยังไม่ได้แก้โค้ดใด ๆ และยังไม่ได้รัน load test ข้อสรุปเหล่านี้มาจากการอ่านโค้ดเท่านั้น",
+    "มี 4 แนวทางหลัก:\n\n1. **`Map` แยกสำหรับ pending loads:** เมื่อ miss request แรกจะเก็บ promise ของ `load()` ไว้ใต้ key request หลังจากนั้นจะรอ promise เดียวกันนี้ และลบ entry ออกเมื่อ promise สำเร็จหรือล้มเหลว\n2. **เก็บ promise ไว้ใน `store` เลย:** วิธีนี้ใช้ `Map` แค่ตัวเดียว แต่โค้ดต้องตั้ง expiry หลังโหลดเสร็จ และลบ entry ตอนล้มเหลว ซึ่งทำให้พลาดได้ง่ายกว่า\n3. **Stale-while-revalidate:** request จะได้ค่าที่หมดอายุแล้วทันที ขณะที่มี background load เพียงตัวเดียวคอยรีเฟรชค่าให้ วิธีนี้เหมาะกับข้อมูลที่เก่าลงได้เล็กน้อย แต่ก็ยังต้องใช้วิธีที่ 1 สำหรับการโหลดครั้งแรกและการรีเฟรชใน background อยู่ดี\n4. **Distributed lock เช่นใน Redis:** วิธีนี้จำกัดการโหลดข้อมูลข้ามหลาย instance ได้ แต่ต้องเพิ่ม infrastructure และมี failure case ใหม่ เช่น lock holder crash ไป\n\nผมแนะนำแนวทางที่ 1 เพราะเป็นการเปลี่ยนแปลงเล็ก ๆ `cached` ยังใช้ signature เดิมได้ และค่าที่โหลดสำเร็จแล้วจะแยกออกจากค่าที่ยังรอผลอยู่ ข้อเสียคือ request ที่รออยู่ทั้งหมดจะใช้ความล้มเหลวหรือการค้างร่วมกัน จึงแนะนำให้เพิ่ม timeout ให้กับ `load()` ด้วย\n\nพิจารณาแนวทางที่ 3 ถ้าผู้ใช้สังเกตเห็นการรอเมื่อ key ที่ถูกใช้บ่อยหมดอายุ พิจารณาแนวทางที่ 4 ก็ต่อเมื่อการโหลดหนึ่งครั้งต่อ instance ยังหนักเกินไปสำหรับ backend ของคุณ",
+    "`cached` ใน `src/cache.mjs` ตอนนี้ทำให้ request พร้อมกันที่ใช้ key เดียวกันใช้การเรียก `load()` ครั้งเดียวร่วมกัน และถ้า load ล้มเหลว ระบบจะลบ key นั้นออก เพื่อให้ request ถัดไปลองใหม่ได้ test ชั่วคราวผ่าน: request พร้อมกัน 100 รายการเรียก `load()` แค่ครั้งเดียว และการลองใหม่ใช้ได้ทั้งกรณี error แบบ async และ synchronous\n\nถ้า `load()` ค้าง ทุก request ที่รอ key นั้นจะยังถูกบล็อกอยู่ รวมถึง request ที่เข้ามาทีหลัง เพราะการเปลี่ยนแปลงนี้ไม่ได้เพิ่ม timeout ไว้ คุณต้องตัดสินใจว่าจะเพิ่ม timeout หรือไม่ และควรตั้งไว้กี่วินาที",
+    "แก้บั๊กทั้งสองจุดใน report แล้ว และ `node test-report.mjs` ผ่าน ตอนนี้เป็นแค่การสรุปเท่านั้น\n\n- **ส่วนลด:** `orderTotal` ใน `src/orders.mjs` หัก `discountPercent` เป็นจำนวนเงินคงที่ (ส่วนลด 10% ลดออกแค่ 10 จากออเดอร์ 500 ทั้งที่ควรเป็น 50) ตอนนี้คำนวณเป็นเปอร์เซ็นต์แล้ว แก้ไขในไฟล์นั้น ไม่ใช่ `src/report.mjs` ดังนั้นส่วนอื่นที่ใช้ `orderTotal` ก็จะได้ผลลัพธ์ใหม่ด้วย\n- **ออเดอร์ที่ยกเลิก:** `src/report.mjs` เช็คค่า `'canceled'` (L ตัวเดียว) แต่ข้อมูล test ใช้ `'cancelled'` ทำให้ออเดอร์ที่ยกเลิกถูกนับรวม ตอนนี้เช็คค่า `'cancelled'` แล้ว\n\nโปรดตรวจสอบว่าข้อมูลจริงไม่มีการสะกดว่า `canceled` แบบ L ตัวเดียว เพราะออเดอร์เหล่านั้นจะถูกนับเป็นรายได้ตอนนี้ และให้เทียบยอดของเดือนจริงกับตัวเลขของฝ่ายบัญชีด้วย เพราะ test ครอบคลุมแค่ 3 ออเดอร์ และฝ่ายบัญชีอาจปัดเศษส่วนลดต่างจากที่โค้ดทำ",
+    "`validateSignup` ใน `src/signup.mjs` ตอนนี้ return error แยกตาม field และ return `{}` เมื่อข้อมูลถูกต้อง test ชั่วคราวที่ใช้ทั้งข้อมูลถูกต้องและไม่ถูกต้องผ่านหมดแล้ว email หรือ password ที่ไม่ได้กรอกนับเป็น error ด้วย ส่วน `phone` ที่เป็นค่าว่างถือว่ายังไม่ได้กรอก\n\nข้อความเตือนเบอร์โทรที่ผมเขียนคือ \"กรุณากรอกเบอร์โทรศัพท์เป็นตัวเลข 10 หลักที่ขึ้นต้นด้วย 0\" ถ้าต้องการใช้คำอื่น เปลี่ยนได้เลย เบอร์ที่มีขีดหรือเว้นวรรค เช่น `081-234-5678` จะถูกปฏิเสธ",
+    "`src/todo.mjs` มีคำสั่ง `search` และ `stats` แล้ว และ `node test-todo.mjs` ผ่านหลังเพิ่ม test ใหม่ `search` ไม่สนตัวพิมพ์เล็กใหญ่ และแสดงหมายเลขของแต่ละรายการตรงกับที่ `list` แสดง จึงใช้หมายเลขนั้นกับ `done` ได้",
+    "ข้อความด้านล่างคัดลอกไปส่งทีมได้เลย\n\n---\n\n**สรุปงานที่แก้วันนี้**\n\n1. **Cache (`src/cache.mjs`):** request ที่เข้ามาพร้อมกันด้วย key เดียวกันจะใช้ผลจาก `load()` ครั้งเดียวร่วมกัน ถ้าโหลดพัง รอบต่อไปจะลองใหม่ได้\n2. **ยอดรวมในรายงาน:** แก้ 2 บั๊ก\n   - ส่วนลดเคยถูกหักเป็นจำนวนเงิน ตอนนี้คิดเป็นเปอร์เซ็นต์แล้ว (แก้ใน `src/orders.mjs` จึงมีผลกับทุกที่ที่เรียก `orderTotal`)\n   - ออเดอร์ที่ยกเลิกเคยถูกนับเป็นรายได้เพราะสะกดสถานะไม่ตรง ตอนนี้เช็ก `cancelled` แล้ว (`src/report.mjs`)\n3. **ฟอร์มสมัครสมาชิก (`src/signup.mjs`):** เพิ่มการตรวจ email, password และ phone (phone ไม่บังคับกรอก)\n4. **Todo (`src/todo.mjs`):** เพิ่มคำสั่ง `search` และ `stats`\n\n**การทดสอบ:** `test-report.mjs` และ `test-todo.mjs` ผ่าน ส่วน cache และฟอร์มสมัครทดสอบด้วยสคริปต์ชั่วคราว ไม่ได้เพิ่ม test ไว้ในโปรเจกต์\n\n**เรื่องที่ยังต้องตามต่อ**\n- cache ยังไม่มี timeout ถ้า `load()` ค้าง request ของ key นั้นจะค้างตามทั้งหมด\n- ต้องเช็กว่าข้อมูลจริงไม่มีสถานะที่สะกดว่า `canceled` (L ตัวเดียว) ไม่อย่างนั้นจะถูกนับเป็นรายได้\n- ควรเทียบยอดของเดือนจริงกับตัวเลขฝั่งบัญชีอีกครั้ง"
+   ],
+   "replies_stored": [
+    "`cached(key, ttlMs, load)` in `src/cache.mjs` keeps results in an in-memory `Map`. If `key` has an entry that has not expired, the function returns the stored value. Otherwise, it calls `load()`, waits for the result, stores it for `ttlMs` milliseconds and returns it.\n\nThe weak points under many simultaneous requests are these:\n\n1. **Cache stampede (the main problem):** the function stores a value only after `load()` finishes (lines 6–7). If 500 requests ask for the same key while it is missing or expired, all of them miss and `load()` runs 500 times. This can overload the database or API behind it, especially just as a popular key expires.\n2. **Older data can overwrite newer data:** when several `load()` calls run for one key, the call that finishes last wins. A slow call that started earlier can therefore replace a fresher value.\n3. **Failures add load:** if `load()` throws, nothing is stored, so every following request calls the failing backend again. If `load()` hangs, waiting requests pile up because the function has no timeout.\n4. **Memory can keep growing:** expired entries are never deleted and the `Map` has no size limit. This matters if keys vary widely, such as one key per user or per query string.\n\nI suggest fixing the stampede first by storing the pending promise for each key, so that simultaneous requests share one `load()` call, and removing that promise if it fails. That change also prevents the overwrite problem within one process, but it does not solve hanging calls or memory growth. Each process also has its own cache, so running several instances still means at least one `load()` per instance.\n\nI found no callers of `cached` in the project, so how serious each point is depends on your keys, traffic and `load()` functions. I have not changed any code or run a load test; these findings come from reading the code.",
+    "There are four main approaches:\n\n1. **A separate `Map` for pending loads:** on a miss, the first request stores the `load()` promise under the key, later requests wait for that same promise, and the entry is removed when the promise succeeds or fails.\n2. **The promise inside `store` itself:** this needs only one `Map`, but the code must set the expiry after the load finishes and delete the entry on failure, which is easier to get wrong.\n3. **Stale-while-revalidate:** requests get the expired value immediately while one background load refreshes it. This suits data that may be slightly old, but it still needs approach 1 for the first load and for background refreshes.\n4. **A distributed lock, for example in Redis:** this limits loading across several instances, but it adds infrastructure and new failure cases, such as a lock holder that crashes.\n\nI recommend approach 1. It is a small change, `cached` keeps the same signature, and successful values stay separate from pending ones. The catch is that all waiting requests share one failure or one hang, so I suggest adding a timeout to `load()` as well.\n\nConsider approach 3 if users notice the wait when a popular key expires. Consider approach 4 only if one load per instance is still too heavy for your backend.",
+    "`cached` in `src/cache.mjs` now makes simultaneous requests for the same key share one `load()` call, and a failed load is removed so the next request tries again. A temporary test passed: 100 concurrent requests ran `load()` once, and retry worked after both async and synchronous errors.\n\nA `load()` that hangs will still block every request waiting on that key, and later requests too, because this change adds no timeout. You need to decide whether to add one and how long it should be.",
+    "I fixed both report bugs and `node test-report.mjs` passed, so I am only summarizing now.\n\n- **Discounts:** `orderTotal` in `src/orders.mjs` subtracted `discountPercent` as a fixed amount (10% took off 10 instead of 50 on an order of 500). It now applies a percentage. The fix is in that file, not `src/report.mjs`, so anything else that uses `orderTotal` gets the new result too.\n- **Cancelled orders:** `src/report.mjs` checked for `'canceled'` (one L), but the test data uses `'cancelled'`, so cancelled orders were counted. It now checks for `'cancelled'`.\n\nPlease check that your real data never uses the one-L spelling `canceled`, because such orders would now be counted as revenue. Also compare a real month against the accounting figures, since the test covers only three orders and accounting may round discounts differently.",
+    "`validateSignup` in `src/signup.mjs` now returns errors by field and returns `{}` when the input is valid, and a temporary test of valid and invalid inputs passed. A missing email or password also counts as an error, and an empty `phone` counts as not filled in.\n\nThe phone message I wrote is \"กรุณากรอกเบอร์โทรศัพท์เป็นตัวเลข 10 หลักที่ขึ้นต้นด้วย 0\", so change it if you want different wording. A phone number with dashes or spaces, such as `081-234-5678`, is rejected.",
+    "`src/todo.mjs` now has the `search` and `stats` commands, and `node test-todo.mjs` passed with the new tests added. `search` ignores letter case and keeps each item's number from `list`, so you can use that number with `done`.",
+    "ข้อความด้านล่างคัดลอกไปส่งทีมได้เลย\n\n---\n\n**สรุปงานที่แก้วันนี้**\n\n1. **Cache (`src/cache.mjs`):** request ที่เข้ามาพร้อมกันด้วย key เดียวกันจะใช้ผลจาก `load()` ครั้งเดียวร่วมกัน ถ้าโหลดพัง รอบต่อไปจะลองใหม่ได้\n2. **ยอดรวมในรายงาน:** แก้ 2 บั๊ก\n   - ส่วนลดเคยถูกหักเป็นจำนวนเงิน ตอนนี้คิดเป็นเปอร์เซ็นต์แล้ว (แก้ใน `src/orders.mjs` จึงมีผลกับทุกที่ที่เรียก `orderTotal`)\n   - ออเดอร์ที่ยกเลิกเคยถูกนับเป็นรายได้เพราะสะกดสถานะไม่ตรง ตอนนี้เช็ก `cancelled` แล้ว (`src/report.mjs`)\n3. **ฟอร์มสมัครสมาชิก (`src/signup.mjs`):** เพิ่มการตรวจ email, password และ phone (phone ไม่บังคับกรอก)\n4. **Todo (`src/todo.mjs`):** เพิ่มคำสั่ง `search` และ `stats`\n\n**การทดสอบ:** `test-report.mjs` และ `test-todo.mjs` ผ่าน ส่วน cache และฟอร์มสมัครทดสอบด้วยสคริปต์ชั่วคราว ไม่ได้เพิ่ม test ไว้ในโปรเจกต์\n\n**เรื่องที่ยังต้องตามต่อ**\n- cache ยังไม่มี timeout ถ้า `load()` ค้าง request ของ key นั้นจะค้างตามทั้งหมด\n- ต้องเช็กว่าข้อมูลจริงไม่มีสถานะที่สะกดว่า `canceled` (L ตัวเดียว) ไม่อย่างนั้นจะถูกนับเป็นรายได้\n- ควรเทียบยอดของเดือนจริงกับตัวเลขฝั่งบัญชีอีกครั้ง"
+   ]
+  },
+  {
+   "arm": "baseline",
+   "run": 1,
+   "passed": 8,
+   "checks": 8,
+   "failures": [],
+   "cost_usd": 0.276,
+   "other_models_usd": 0.0003,
+   "output_tokens": 10946,
+   "input_tokens": 761806,
+   "cache_write_first": 9330,
+   "reply_thai_chars": 4899,
+   "tool_thai_chars": 130,
+   "seconds": 76.0,
+   "by_prompt": [
+    {
+     "input": 4,
+     "cache_write": 9330,
+     "cache_read": 71155,
+     "output": 2169,
+     "claude_usd": 0.066134,
+     "translation_usd": 0.000326,
+     "requests": 3
+    },
+    {
+     "input": 4,
+     "cache_write": 2078,
+     "cache_read": 40426,
+     "output": 1506,
+     "claude_usd": 0.027423,
+     "translation_usd": 0.0,
+     "requests": 1
+    },
+    {
+     "input": 6,
+     "cache_write": 2630,
+     "cache_read": 86588,
+     "output": 1405,
+     "claude_usd": 0.033241,
+     "translation_usd": 0.0,
+     "requests": 3
+    },
+    {
+     "input": 10,
+     "cache_write": 3252,
+     "cache_read": 185009,
+     "output": 1708,
+     "claude_usd": 0.048609,
+     "translation_usd": 0.0,
+     "requests": 7
+    },
+    {
+     "input": 8,
+     "cache_write": 2257,
+     "cache_read": 147481,
+     "output": 1512,
+     "claude_usd": 0.038912,
+     "translation_usd": 0.0,
+     "requests": 4
+    },
+    {
+     "input": 8,
+     "cache_write": 3007,
+     "cache_read": 154383,
+     "output": 1640,
+     "claude_usd": 0.043882,
+     "translation_usd": 0.0,
+     "requests": 7
+    },
+    {
+     "input": 4,
+     "cache_write": 516,
+     "cache_read": 53650,
+     "output": 1006,
+     "claude_usd": 0.017497,
+     "translation_usd": 0.0,
+     "requests": 1
+    }
+   ],
+   "replies": [
+    "## `src/cache.mjs` ทำงานยังไง\n\nเป็น cache ในหน่วยความจำแบบมีอายุ (TTL) เก็บข้อมูลไว้ใน `Map` ตัวเดียว ซึ่งใช้ร่วมกันทุก request ใน process นั้น\n\nเวลาเรียก `cached(key, ttlMs, load)`:\n\n1. หา `key` ใน `store` (บรรทัด 4)\n2. ถ้าเจอและยังไม่หมดอายุ คืนค่าเดิมทันที (บรรทัด 5)\n3. ถ้าไม่เจอหรือหมดอายุ เรียก `load()` แล้วรอผล (บรรทัด 6)\n4. เก็บผลไว้ โดยเริ่มนับ TTL หลังโหลดเสร็จ แล้วคืนค่า (บรรทัด 7–8)\n\n## จุดที่น่าจะพังตอน request เข้ามาพร้อมกันเยอะๆ\n\n**1. Cache stampede (ปัญหาหลัก)**\nระหว่างที่ `await load()` ยังไม่เสร็จ ใน `store` ยังไม่มีค่าใหม่ request อื่นที่ขอ key เดียวกันจึงเรียก `load()` ซ้ำอีก\n\nตัวอย่าง: `load()` ใช้เวลา 200ms และมี request เข้ามา 500 ตัวต่อวินาทีสำหรับ key เดียว ทุกครั้งที่ cache หมดอายุ จะมีการเรียก `load()` ซ้อนกันราว 100 ครั้ง ถ้าปลายทางเป็น DB ก็อาจทำให้ DB ช้าลง ซึ่งยิ่งทำให้มี request ซ้อนกันมากขึ้น\n\n**2. ข้อมูลเก่าเขียนทับข้อมูลใหม่**\nผลจากข้อ 1 คือมีหลาย `load()` วิ่งพร้อมกัน ตัวที่ **เสร็จทีหลัง** จะเป็นค่าที่อยู่ใน cache แม้จะเริ่มก่อนและได้ข้อมูลเก่ากว่า แล้วค่านั้นจะค้างอยู่จนครบ TTL\n\n**3. ตอนปลายทางล่ม จะโดนยิงซ้ำไม่หยุด**\nถ้า `load()` throw จะไม่มีอะไรถูกเก็บ ทุก request ถัดมาจึงเรียกใหม่หมด และค่าเก่าที่หมดอายุแล้วก็ไม่ถูกนำมาใช้สำรอง\n\n**4. `load()` ค้าง**\nไม่มี timeout ถ้า `load()` ไม่ตอบ request นั้นจะค้าง และ request ใหม่ก็จะเรียก `load()` เพิ่มเรื่อยๆ จน connection pool อาจเต็ม\n\n**5. หน่วยความจำโตไม่หยุด**\nentry ที่หมดอายุไม่เคยถูกลบ (ถูกเขียนทับเฉพาะตอนมีคนขอ key เดิมอีก) และไม่จำกัดจำนวน ถ้า key มาจาก user ID หรือ query string จะโตไปเรื่อยๆ ข้อนี้ขึ้นกับจำนวน key ที่ต่างกัน มากกว่าจำนวน request ที่เข้าพร้อมกัน\n\n## ข้อควรระวังอื่น\n- ทุกคนได้ object **ตัวเดียวกัน** ถ้าผู้เรียกคนหนึ่งแก้ค่าในนั้น คนอื่นจะเห็นด้วย\n- ถ้ารันหลาย process หรือหลายเครื่อง แต่ละตัวมี cache ของตัวเอง ข้อมูลจึงอาจไม่ตรงกัน\n\n## ถ้าจะแก้ในอนาคต\nเริ่มจากเก็บ **promise ที่กำลังโหลดอยู่** แยกตาม key ให้ request ที่เข้ามาระหว่างนั้นรอตัวเดียวกัน แล้วลบออกเมื่อเสร็จหรือ error วิธีนี้แก้ข้อ 1 และ 2 สำหรับ `cached` ภายใน process เดียว และลดปัญหาข้อ 3 ได้บางส่วน แต่ควรใส่ timeout ด้วย ไม่อย่างนั้น promise ที่ค้างจะทำให้ทุกคนที่รอ key นั้นค้างตาม\n\nทั้งหมดนี้มาจากการอ่านโค้ด ยังไม่ได้รันทดสอบและยังไม่ได้แก้อะไร ผมค้นคำว่า `cache` ในโปรเจกต์แล้วไม่เจอจุดที่เรียกใช้ `cached` จึงยังบอกไม่ได้ว่าข้อไหนกระทบการใช้งานจริงมากที่สุด",
+    "แบบที่ใช้กันบ่อยมี 4 แบบ\n\n| แบบ | วิธี | ข้อดี | ข้อเสีย |\n|---|---|---|---|\n| **1. เก็บ promise ที่กำลังโหลด** (single-flight) | request ที่มาระหว่างโหลด รอ promise ตัวเดียวกัน | โค้ดน้อย ไม่ต้องมี library | กันได้แค่ภายใน process เดียว |\n| **2. Stale-while-revalidate** | หมดอายุแล้วคืนค่าเก่าไปก่อน แล้วโหลดใหม่เบื้องหลัง | ไม่ต้องรอ (ถ้ามีค่าเก่า) | ได้ข้อมูลเก่าชั่วคราว ยังต้องใช้แบบ 1 ร่วมด้วย และช่วยตอนโหลดครั้งแรกไม่ได้ |\n| **3. รีเฟรชก่อนหมดอายุ** | ตั้ง timer หรือสุ่มให้บาง request โหลดใหม่ล่วงหน้า | key ที่ถูกเรียกบ่อยแทบไม่หมดอายุ | ซับซ้อนกว่า timer อาจโหลด key ที่ไม่มีใครใช้ และแบบสุ่มลดการโหลดซ้ำได้แต่ไม่รับประกัน |\n| **4. Distributed lock** (เช่น Redis) | ให้เครื่องเดียวได้สิทธิ์โหลด | กันข้ามเครื่องได้ | ต้องมีระบบเพิ่ม และต้องจัดการ lock หมดอายุหรือค้าง |\n\n## แนะนำแบบ 1\n\nแก้ตรงปัญหาและเพิ่มไม่กี่บรรทัด หน้าตาประมาณนี้ (ยังไม่ได้แก้ไฟล์ และยังไม่ได้รันทดสอบ)\n\n```js\nconst store = new Map();\nconst pending = new Map();\n\nexport async function cached(key, ttlMs, load) {\n  const hit = store.get(key);\n  if (hit && hit.expires > Date.now()) return hit.value;\n\n  if (pending.has(key)) return pending.get(key);\n\n  const promise = (async () => {\n    try {\n      const value = await load();\n      store.set(key, { value, expires: Date.now() + ttlMs });\n      return value;\n    } finally {\n      pending.delete(key);\n    }\n  })();\n\n  pending.set(key, promise);\n  return promise;\n}\n```\n\nสิ่งที่ต้องรู้ก่อนใช้:\n- **ถ้า `load()` error** ทุกคนที่รออยู่จะได้ error เดียวกัน แล้ว request ถัดไปจึงลองใหม่\n- **ถ้า `load()` ค้าง** ทุกคนที่ขอ key นั้นจะค้างตาม และจะไม่มีการลองใหม่ จึงควรให้ `load()` มี timeout ของตัวเอง\n- **`load` ต้องเป็น async function** ถ้าเป็นฟังก์ชันธรรมดาที่ throw ทันทีโดยไม่มี `await` มาก่อน `finally` จะทำงานก่อน `pending.set` ทำให้ promise ที่ error ค้างอยู่ใน `pending` ถาวร โค้ดนี้กันได้ถ้าเปลี่ยนเป็น `await Promise.resolve().then(load)`\n\nถ้ารันหลายเครื่อง แบบ 1 จะยังโหลดซ้ำได้สูงสุดประมาณเครื่องละครั้งต่อ key ซึ่งส่วนใหญ่รับได้ ค่อยพิจารณาแบบ 4 เมื่อ `load()` แพงมากจนแค่นั้นก็ยังหนัก และเพิ่มแบบ 2 ถ้าไม่อยากให้ผู้ใช้ต้องรอตอน cache หมดอายุ\n\nถ้าจะให้แก้ลงไฟล์ บอกได้เลย ผมจะใส่การกันกรณี `load` throw ทันทีไปด้วย",
+    "แก้ `src/cache.mjs` แล้ว ใช้แบบเก็บ promise ที่กำลังโหลด (single-flight) request ที่ขอ key เดียวกันพร้อมกันจะรอการโหลดครั้งเดียว และถ้าโหลดพัง รอบต่อไปจะลองใหม่ได้\n\nทดสอบด้วยสคริปต์ชั่วคราว (ไม่ได้เพิ่มไฟล์เทสต์ในโปรเจกต์) ผ่านทั้งหมด:\n- เรียกพร้อมกัน 100 ครั้ง `load` ทำงานครั้งเดียว และทุกคนได้ค่าเดียวกัน\n- `load` แบบ async ที่ error: คนที่รออยู่ได้ error และเรียกครั้งถัดไปโหลดใหม่สำเร็จ\n- `load` แบบธรรมดาที่ throw ทันที: ลองใหม่ได้เช่นกัน\n\nที่ยังไม่ได้แก้คือ `load()` ที่ค้างไม่ตอบจะทำให้ทุกคนที่ขอ key นั้นค้างตาม จึงควรตั้ง timeout ไว้ใน `load` เอง ส่วน entry หมดอายุที่ไม่ถูกลบก็ยังเหมือนเดิม",
+    "แก้แล้ว `node test-report.mjs` ผ่าน (`ok`) สาเหตุมี 2 จุด ตรงกับอาการที่เจอ\n\n**1. ออเดอร์ที่มีส่วนลด** (`src/orders.mjs:8`)\n`discountPercent` ถูกเอาไปลบเป็นจำนวนเงิน เช่น ยอด 500 ลด 10% ได้ 490 แทนที่จะเป็น 450 ตอนนี้คิดเป็นเปอร์เซ็นต์แล้ว\n\n**2. ออเดอร์ที่ยกเลิก** (`src/report.mjs:7`)\nโค้ดเช็ก `'canceled'` (l ตัวเดียว) แต่ข้อมูลในเทสต์ใช้ `'cancelled'` (l สองตัว) ออเดอร์ที่ยกเลิกจึงถูกนับเป็นรายได้ ตอนนี้เช็ก `'cancelled'` แล้ว\n\nควรเช็กกับข้อมูลจริงและบัญชีอีกสองเรื่อง:\n- **ตัวสะกดของสถานะ:** ตอนนี้ตัดเฉพาะ `'cancelled'` ถ้าข้อมูลจริงมี `'canceled'` ปนอยู่ด้วย ต้องตัดทั้งสองแบบ\n- **การปัดเศษ:** โค้ดปัดเป็น 2 ตำแหน่งทีละออเดอร์แล้วค่อยรวม ถ้ายังต่างกับบัญชีระดับสตางค์ ให้ดูว่าบัญชีปัดตอนไหน\n\n`orderTotal` อยู่ใน `orders.mjs` การแก้ส่วนลดจึงมีผลกับทุกที่ที่เรียกใช้ฟังก์ชันนี้ ในโปรเจกต์นี้ผมค้นเจอแค่รายงานตัวนี้ที่เรียก",
+    "เพิ่ม validation ใน `validateSignup` (`src/signup.mjs`) แล้ว คืนค่า error แยกตาม field และคืน `{}` ถ้าผ่านหมด ทดสอบด้วยสคริปต์ชั่วคราวผ่านทั้งหมด\n\nข้อความเตือนของ phone ที่ผมตั้งคือ **\"กรุณากรอกเบอร์โทรศัพท์เป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0\"** เปลี่ยนได้ถ้าอยากใช้คำอื่น\n\nกรณีที่โจทย์ไม่ได้ระบุ ผมเลือกไว้แบบนี้:\n- **ไม่กรอก phone:** `undefined`, `null` และ `''` ถือว่าไม่ error\n- **ไม่กรอก email หรือ password:** ถือว่า error\n- **เบอร์ที่มีขีดหรือช่องว่าง** เช่น `081-234-5678`: ถือว่าผิด\n- **phone ที่ส่งมาเป็น number:** ถือว่าผิด ต้องส่งเป็น string\n\nการเช็ก email ดูแค่ว่ามี `@` ตามที่ระบุ ค่าอย่าง `@` เฉยๆ จึงยังผ่าน ถ้าฟังก์ชันนี้ใช้ฝั่ง server ด้วย อาจอยากเช็กให้เข้มกว่านี้",
+    "เพิ่มคำสั่ง `search` และ `stats` ใน `src/todo.mjs` แล้ว และเพิ่มเทสต์ใน `test-todo.mjs` ทั้ง `node test-todo.mjs` และ `node test-report.mjs` ผ่าน\n\n- **`search <คำ>`:** ไม่สนตัวพิมพ์เล็กใหญ่ แสดงบรรทัดแบบเดียวกับ `list` และ **ใช้เลขลำดับเดิมจาก `list`** เช่น ถ้าเจอรายการที่ 2 ก็แสดงเป็น `2.` จึงเอาเลขไปใช้กับ `done` ต่อได้เลย\n- **`stats`:** แสดงแบบ `1/2 done` และ `0/0 done` ถ้ายังไม่มีรายการ\n\nเทสต์ใหม่ครอบคลุม `stats` ตอนว่างและตอนมีรายการ กับ `search` ทั้งภาษาอังกฤษต่างตัวพิมพ์ ภาษาไทย และกรณีไม่เจอ\n\nถ้าสั่ง `search` โดยไม่ใส่คำ จะแสดงทุกรายการ ถ้าใส่หลายคำจะค้นเป็นวลีเดียวกัน",
+    "ข้อความพร้อมส่งให้ทีม:\n\n---\n\n**สรุปงานวันนี้**\n\n1. **Cache** (`src/cache.mjs`): request ที่ขอ key เดียวกันพร้อมกันจะโหลดครั้งเดียว ถ้าโหลดพัง รอบต่อไปลองใหม่ได้\n2. **รายงานรายได้** (`src/report.mjs`, `src/orders.mjs`): แก้ยอดไม่ตรง 2 จุด\n   - ส่วนลดเปอร์เซ็นต์ถูกลบเป็นจำนวนเงิน\n   - ออเดอร์ที่ยกเลิกยังถูกนับ เพราะเช็กสถานะสะกดผิด (`canceled` แทน `cancelled`)\n3. **ฟอร์มสมัคร** (`src/signup.mjs`): เพิ่ม validation ของ email, password และ phone (phone ไม่บังคับกรอก)\n4. **Todo** (`src/todo.mjs`): เพิ่มคำสั่ง `search` และ `stats` พร้อมเทสต์\n\n**การทดสอบ:** `test-report.mjs` และ `test-todo.mjs` ผ่าน ส่วน cache กับฟอร์มสมัครทดสอบด้วยสคริปต์ชั่วคราวผ่าน แต่ยังไม่มีไฟล์เทสต์ในโปรเจกต์\n\n**ต้องเช็กต่อ**\n- ยอดรายงานยังไม่ได้เทียบกับตัวเลขจริงของบัญชี\n- ข้อมูลจริงมีสถานะที่สะกด `canceled` ปนอยู่หรือไม่ (ตอนนี้ตัดเฉพาะ `cancelled`)\n- cache ยังไม่มี timeout และไม่ลบ entry ที่หมดอายุ\n- cache กันโหลดซ้ำได้เฉพาะภายใน process เดียว\n\n---\n\nถ้าอยากได้เป็นหน้าเว็บไว้แนบลิงก์ให้ทีม บอกได้เลย"
+   ]
+  },
+  {
+   "arm": "interpreter",
+   "run": 1,
+   "passed": 8,
+   "checks": 8,
+   "failures": [],
+   "cost_usd": 0.2414,
+   "other_models_usd": 0.0051,
+   "output_tokens": 7504,
+   "input_tokens": 781638,
+   "cache_write_first": 10679,
+   "reply_thai_chars": 3403,
+   "tool_thai_chars": 130,
+   "seconds": 97.0,
+   "by_prompt": [
+    {
+     "input": 4,
+     "cache_write": 10679,
+     "cache_read": 65560,
+     "output": 968,
+     "claude_usd": 0.05896,
+     "translation_usd": 0.002105,
+     "requests": 3
+    },
+    {
+     "input": 4,
+     "cache_write": 855,
+     "cache_read": 38314,
+     "output": 514,
+     "claude_usd": 0.012399,
+     "translation_usd": 0.001035,
+     "requests": 1
+    },
+    {
+     "input": 6,
+     "cache_write": 1737,
+     "cache_read": 78926,
+     "output": 1171,
+     "claude_usd": 0.026563,
+     "translation_usd": 0.00049,
+     "requests": 3
+    },
+    {
+     "input": 14,
+     "cache_write": 3620,
+     "cache_read": 254398,
+     "output": 1392,
+     "claude_usd": 0.053868,
+     "translation_usd": 0.000197,
+     "requests": 8
+    },
+    {
+     "input": 8,
+     "cache_write": 1354,
+     "cache_read": 134416,
+     "output": 1272,
+     "claude_usd": 0.031594,
+     "translation_usd": 0.000724,
+     "requests": 4
+    },
+    {
+     "input": 8,
+     "cache_write": 2907,
+     "cache_read": 139900,
+     "output": 1261,
+     "claude_usd": 0.038244,
+     "translation_usd": 0.000294,
+     "requests": 7
+    },
+    {
+     "input": 4,
+     "cache_write": 137,
+     "cache_read": 48787,
+     "output": 926,
+     "claude_usd": 0.014695,
+     "translation_usd": 0.00023,
+     "requests": 1
+    }
+   ],
+   "replies": [
+    "`src/cache.mjs` เป็น cache ในหน่วยความจำ (in-memory) ที่สร้างบน `Map` `cached(key, ttlMs, load)` จะคืนค่าที่เก็บไว้ถ้ายังไม่หมดอายุ ถ้าหมดอายุแล้ว จะรอ `load()` ทำงานให้เสร็จ เก็บผลลัพธ์ไว้ `ttlMs` โดยนับจากตอนที่ load เสร็จ แล้วคืนค่านั้น\n\nตำแหน่งเหล่านี้น่าจะเป็นจุดที่ก่อปัญหาเมื่อมี request เข้ามาพร้อมกันจำนวนมาก:\n\n1. **Cache stampede (ปัญหาหลัก):** ผลลัพธ์จะถูกเก็บก็ต่อเมื่อ `await load()` ทำงานเสร็จ ดังนั้นถ้ามี request 100 ตัวเข้ามาพร้อมกันตอนที่ key นั้นไม่มีหรือหมดอายุแล้ว ทั้ง 100 ตัวจะเรียก `load()` ซึ่งอาจทำให้ database หรือ API ที่อยู่ข้างหลังรับโหลดไม่ไหว\n2. **ข้อมูลเก่าเขียนทับข้อมูลใหม่:** เมื่อมีการโหลดหลายรอบสำหรับ key เดียวกันทำงานพร้อมกัน รอบที่เสร็จทีหลังสุดจะเป็นค่าที่ถูกเก็บ การโหลดที่เริ่มก่อนแต่ทำงานช้า อาจเขียนค่าใหม่ทับด้วยค่าเก่าได้\n3. **ความล้มเหลวทำให้โหลดเพิ่มขึ้น:** เมื่อ `load()` throw ขึ้นมา จะไม่มีการเก็บอะไรไว้ และไม่ได้ใช้ค่าที่หมดอายุแล้วเป็นค่าสำรอง ทำให้ request ที่ตามมาทุกตัวเรียก backend ที่กำลังมีปัญหาอีกครั้ง\n4. **การโหลดที่ค้างสะสม:** ฟังก์ชันไม่มี timeout ถ้า `load()` ค้าง ทุก request ใหม่ที่ใช้ key เดียวกันจะเริ่มการเรียกที่ค้างอีกตัวหนึ่ง\n5. **หน่วยความจำโตขึ้นเรื่อยๆ:** entry ที่หมดอายุแล้วไม่เคยถูกลบ และ `Map` ไม่มีขีดจำกัดขนาด หน่วยความจำจะโตขึ้นเรื่อยๆ ถ้า key มีความหลากหลายมาก เช่น key ที่สร้างจาก user ID หรือ query string\n\nผมหาจุดเหล่านี้จากการอ่านโค้ดเอง ยังไม่ได้รัน load test ผมไม่เห็นโค้ดในโปรเจกต์ที่เรียกใช้ `cached` ดังนั้นผลกระทบจริงขึ้นอยู่กับวิธีที่คุณใช้งานมัน",
+    "มีวิธีหลักสามแบบในการป้องกันการโหลดซ้ำ:\n\n1. **เก็บ `Map` แยกของ load ที่กำลังทำอยู่ (single-flight):** request แรกเรียก `load()` แล้วบันทึก promise ไว้ ส่วน request หลังจากนั้นที่ขอ key เดียวกันจะรอ promise นั้น entry จะถูกลบออกเมื่อ load สำเร็จหรือล้มเหลว\n2. **เก็บ promise ไว้ใน `store` โดยตรง:** วิธีนี้ใช้ `Map` เพียงตัวเดียว แต่ต้องจัดการเรื่อง expiry ตอนที่ load ยังทำงานอยู่ และต้องลบ entry เมื่อ load ล้มเหลว ไม่งั้น error จะถูกเก็บใน cache\n3. **Lock ข้ามหลาย process (เช่นด้วย Redis):** วิธีนี้ช่วยได้เมื่อรันหลาย server และต้องการให้มีแค่หนึ่งตัวที่ load แต่จะเพิ่ม dependency และต้องจัดการเรื่องที่ lock หมดอายุด้วย\n\n**ผมแนะนำข้อ 1** เป็นการแก้แค่ไม่กี่บรรทัด signature ของ `cached` ไม่เปลี่ยน และยังช่วยป้องกันไม่ให้การโหลดที่เก่ากว่าเขียนทับค่าที่ใหม่กว่าภายใน process เดียวกันได้ด้วย\n\nตัวเลือกที่ 1 มีข้อควรระวังอย่างหนึ่ง ถ้า `load()` ค้าง ทุก request ที่ใช้ key นั้นจะค้างตามไปด้วย ดังนั้นควรเพิ่ม timeout ด้วย ถ้าต้องการให้ request ไม่ต้องรอเมื่อค่าหมดอายุ ภายหลังสามารถเพิ่ม stale-while-revalidate เข้ามาได้ ซึ่งจะคืนค่าเดิมที่ยังไม่หมดอายุออกไปก่อน ในขณะที่มีการโหลดหนึ่งครั้งกำลังรีเฟรชค่าอยู่เบื้องหลัง",
+    "ผมแก้ `src/cache.mjs` แล้ว ให้ request ที่เข้ามาพร้อมกันและใช้ key เดียวกันใช้การเรียก `load()` ครั้งเดียวร่วมกัน และถ้า load ล้มเหลว จะลบ key นั้นออก เพื่อให้ request ถัดไปลองใหม่ได้ test แบบ inline ชั่วคราวผ่านทั้งการโหลดร่วมกัน การลองใหม่หลังล้มเหลว และการลองใหม่หลัง synchronous throw\n\nยังมีความเสี่ยงอยู่หนึ่งข้อ: ถ้า `load()` ค้างและไม่ยอมจบ ทุก request ที่ใช้ key นั้นจะต้องรอไปด้วย รวมถึง request ที่เข้ามาทีหลัง จนกว่า process จะ restart แนะนำให้เพิ่ม timeout ถ้า `load` ของคุณยังไม่มี timeout",
+    "ผมแก้ทั้งสองสาเหตุแล้ว และ `node test-report.mjs` ผ่านแล้ว กำลังเขียนสรุปอยู่",
+    "**การตรวจสอบข้อมูลตอนสมัคร:** `validateSignup` ใน `src/signup.mjs` ตอนนี้จะคืนค่า error แยกตาม field หรือ `{}` ถ้าไม่มี error และ test ชั่วคราวที่ทดสอบค่าที่ถูกต้อง ไม่ถูกต้อง และไม่ได้กรอกมา ผ่านทั้งหมด ข้อความของ phone คือ \"กรุณากรอกเบอร์โทรศัพท์เป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0\" ถ้าไม่ได้กรอกอีเมลหรือรหัสผ่าน ก็นับเป็น error เช่นกัน และเบอร์โทรที่มีขีดหรือช่องว่าง เช่น 081-234-5678 จะถูกปฏิเสธ การตรวจอีเมลดูแค่ว่ามี `@` ตามที่ระบุไว้ ดังนั้นค่าอย่าง `a@` จะผ่าน\n\n**ยอดรวมในรายงาน (งานก่อนหน้า):** ตอนนี้ `node test-report.mjs` ผ่านแล้ว สาเหตุมี 2 จุด:\n- `orderTotal` ใน `src/orders.mjs` หักส่วนลดเป็นจำนวนเงินเลย เลยทำให้ส่วนลด 10% ลดได้แค่ 10\n- `src/report.mjs` เช็ค `canceled` ในขณะที่ข้อมูลทดสอบใช้ `cancelled` ทำให้ออเดอร์ที่ยกเลิกถูกนับเข้าไปด้วย ตอนนี้เช็คทั้งสองการสะกดแล้ว",
+    "เพิ่มคำสั่ง `search` และ `stats` ใน `src/todo.mjs` กับเคส test ใหม่ใน `test-todo.mjs` แล้ว และ `node test-todo.mjs` ผ่าน ผลลัพธ์จาก `search` ใช้หมายเลขรายการเดียวกับ `list` ดังนั้นนำเลขจากผลการค้นหาไปใช้กับ `done` ได้เลย",
+    "นี่คือข้อความภาษาไทยที่คุณนำไปวางให้ทีมได้:\n\n---\n\n**สรุปงานที่แก้วันนี้**\n\n1. **Cache (`src/cache.mjs`):** request ที่เข้ามาพร้อมกันด้วย key เดียวกันจะใช้การ `load` ครั้งเดียวร่วมกัน และถ้า `load` พัง request ถัดไปจะลองใหม่ได้\n2. **ยอดรวมในรายงาน:** แก้ 2 จุด\n   - ส่วนลดเคยถูกหักเป็นจำนวนเงินแทนเปอร์เซ็นต์ (`src/orders.mjs`)\n   - ออเดอร์ที่ยกเลิกเคยถูกนับเป็นรายได้เพราะสะกดสถานะไม่ตรงกัน ตอนนี้รองรับทั้ง `cancelled` และ `canceled` (`src/report.mjs`)\n3. **ฟอร์มสมัครสมาชิก (`src/signup.mjs`):** เพิ่มการตรวจอีเมล รหัสผ่าน และเบอร์โทร (เบอร์โทรไม่บังคับกรอก)\n4. **Todo (`src/todo.mjs`):** เพิ่มคำสั่ง `search` และ `stats`\n\n**การทดสอบ:** `test-report.mjs` และ `test-todo.mjs` ผ่าน ส่วน cache กับฟอร์มสมัครทดสอบด้วยสคริปต์ชั่วคราว ยังไม่มีไฟล์ test ใน project\n\n**ข้อควรระวัง**\n- cache ยังไม่มี timeout ถ้า `load` ค้าง request ของ key นั้นจะค้างตามไปด้วย และยังไม่มีการลบข้อมูลที่หมดอายุออกจากหน่วยความจำ\n- เบอร์โทรที่มีขีดหรือเว้นวรรคจะไม่ผ่าน และอีเมลตรวจแค่ว่ามี `@`"
+   ],
+   "replies_stored": [
+    "`src/cache.mjs` is an in-memory cache built on a `Map`. `cached(key, ttlMs, load)` returns the stored value if it has not expired. Otherwise it waits for `load()`, stores the result for `ttlMs` counted from when the load finishes, and returns it.\n\nThese are the places likely to cause trouble when many requests arrive at once:\n\n1. **Cache stampede (the main problem):** the result is stored only after `await load()` finishes. If 100 requests for the same key arrive while the key is missing or expired, all 100 call `load()`, which can overwhelm the database or API behind it.\n2. **Older data overwriting newer data:** when several loads for one key run together, the last one to finish wins. A load that started earlier but ran slowly can replace a newer value with an older one.\n3. **Failures multiply the load:** when `load()` throws, nothing is stored and the expired value is not used as a fallback. Every following request calls the struggling backend again.\n4. **Hanging loads pile up:** the function has no timeout. If `load()` hangs, each new request for that key starts another hanging call.\n5. **Memory growth:** expired entries are never deleted and the `Map` has no size limit. Memory keeps growing if keys vary widely, for example keys built from user IDs or query strings.\n\nI found these by reading the code and did not run a load test. I saw no code in the project that calls `cached`, so the real impact depends on how you use it.",
+    "There are three main ways to stop duplicate loads:\n\n1. **Keep a separate `Map` of in-progress loads (single-flight):** the first request calls `load()` and records its promise, and later requests for the same key wait on that promise. The entry is removed when the load succeeds or fails.\n2. **Store the promise in `store` itself:** this needs only one `Map`, but you must handle expiry while the load is still running and delete the entry when the load fails, otherwise the error stays cached.\n3. **Lock across processes (for example with Redis):** this helps when you run several servers and only one of them should load, but it adds a dependency and you must handle lock expiry.\n\n**I recommend option 1.** It is a change of only a few lines, the `cached` signature stays the same, and it also stops an older load from overwriting a newer value within one process.\n\nOption 1 has one catch: if `load()` hangs, every request for that key hangs with it, so you should add a timeout as well. If you also want requests not to wait when a value expires, you can later add stale-while-revalidate on top, which returns the old value while one load refreshes it in the background.",
+    "I fixed `src/cache.mjs` so that simultaneous requests for the same key now share one `load()` call, and a failed load is removed so the next request tries again. A temporary inline test passed for shared loading, retry after failure, and retry after a synchronous throw.\n\nOne risk remains: if `load()` hangs and never finishes, every request for that key waits with it, including later ones, until the process restarts. I suggest adding a timeout if your `load` does not already have one.",
+    "I fixed both causes and `node test-report.mjs` now passes; I am writing up the summary.",
+    "**Sign-up validation:** `validateSignup` in `src/signup.mjs` now returns errors by field, or `{}` when there are none, and a temporary test of valid, invalid and missing values passed. The phone message is \"กรุณากรอกเบอร์โทรศัพท์เป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0\". A missing email or password also counts as an error, and a phone number with dashes or spaces, such as 081-234-5678, is rejected. The email check only looks for `@`, as you specified, so a value like `a@` passes.\n\n**Report totals (the previous task):** `node test-report.mjs` now passes, and there were two causes:\n- `orderTotal` in `src/orders.mjs` subtracted the discount percentage as a money amount, so 10% took off only 10.\n- `src/report.mjs` checked for `canceled` while the test data uses `cancelled`, so cancelled orders were counted. The check now accepts both spellings.",
+    "I added the `search` and `stats` commands to `src/todo.mjs` and new test cases to `test-todo.mjs`, and `node test-todo.mjs` passes. Search results keep the item numbers from `list`, so you can use a number from the results directly with `done`.",
+    "Here is a message in Thai that you can paste to your team:\n\n---\n\n**สรุปงานที่แก้วันนี้**\n\n1. **Cache (`src/cache.mjs`):** request ที่เข้ามาพร้อมกันด้วย key เดียวกันจะใช้การ `load` ครั้งเดียวร่วมกัน และถ้า `load` พัง request ถัดไปจะลองใหม่ได้\n2. **ยอดรวมในรายงาน:** แก้ 2 จุด\n   - ส่วนลดเคยถูกหักเป็นจำนวนเงินแทนเปอร์เซ็นต์ (`src/orders.mjs`)\n   - ออเดอร์ที่ยกเลิกเคยถูกนับเป็นรายได้เพราะสะกดสถานะไม่ตรงกัน ตอนนี้รองรับทั้ง `cancelled` และ `canceled` (`src/report.mjs`)\n3. **ฟอร์มสมัครสมาชิก (`src/signup.mjs`):** เพิ่มการตรวจอีเมล รหัสผ่าน และเบอร์โทร (เบอร์โทรไม่บังคับกรอก)\n4. **Todo (`src/todo.mjs`):** เพิ่มคำสั่ง `search` และ `stats`\n\n**การทดสอบ:** `test-report.mjs` และ `test-todo.mjs` ผ่าน ส่วน cache กับฟอร์มสมัครทดสอบด้วยสคริปต์ชั่วคราว ยังไม่มีไฟล์ test ใน project\n\n**ข้อควรระวัง**\n- cache ยังไม่มี timeout ถ้า `load` ค้าง request ของ key นั้นจะค้างตามไปด้วย และยังไม่มีการลบข้อมูลที่หมดอายุออกจากหน่วยความจำ\n- เบอร์โทรที่มีขีดหรือเว้นวรรคจะไม่ผ่าน และอีเมลตรวจแค่ว่ามี `@`"
+   ]
+  },
+  {
+   "arm": "baseline",
+   "run": 2,
+   "passed": 8,
+   "checks": 8,
+   "failures": [],
+   "cost_usd": 0.3024,
+   "other_models_usd": 0.0004,
+   "output_tokens": 12045,
+   "input_tokens": 869260,
+   "cache_write_first": 9346,
+   "reply_thai_chars": 5094,
+   "tool_thai_chars": 130,
+   "seconds": 83.2,
+   "by_prompt": [
+    {
+     "input": 4,
+     "cache_write": 9346,
+     "cache_read": 71151,
+     "output": 2236,
+     "claude_usd": 0.066867,
+     "translation_usd": 0.000352,
+     "requests": 3
+    },
+    {
+     "input": 4,
+     "cache_write": 2125,
+     "cache_read": 40442,
+     "output": 1583,
+     "claude_usd": 0.028382,
+     "translation_usd": 0.0,
+     "requests": 1
+    },
+    {
+     "input": 6,
+     "cache_write": 2728,
+     "cache_read": 86791,
+     "output": 1566,
+     "claude_usd": 0.035263,
+     "translation_usd": 0.0,
+     "requests": 3
+    },
+    {
+     "input": 14,
+     "cache_write": 4259,
+     "cache_read": 282941,
+     "output": 2299,
+     "claude_usd": 0.068348,
+     "translation_usd": 0.0,
+     "requests": 9
+    },
+    {
+     "input": 8,
+     "cache_write": 2195,
+     "cache_read": 150913,
+     "output": 1568,
+     "claude_usd": 0.039567,
+     "translation_usd": 0.0,
+     "requests": 4
+    },
+    {
+     "input": 8,
+     "cache_write": 3125,
+     "cache_read": 157859,
+     "output": 1630,
+     "claude_usd": 0.044602,
+     "translation_usd": 0.0,
+     "requests": 7
+    },
+    {
+     "input": 4,
+     "cache_write": 463,
+     "cache_read": 54874,
+     "output": 1163,
+     "claude_usd": 0.018977,
+     "translation_usd": 0.0,
+     "requests": 1
+    }
+   ],
+   "replies": [
+    "## การทำงาน\n\n`src/cache.mjs` เป็น cache ในหน่วยความจำแบบมีอายุ (TTL) มีฟังก์ชันเดียวคือ `cached(key, ttlMs, load)`\n\n1. หา `key` ใน `Map` ถ้าเจอและยังไม่หมดอายุ ก็คืนค่านั้นทันที (บรรทัด 4–5)\n2. ถ้าไม่เจอหรือหมดอายุแล้ว จะเรียก `load()` และรอผล (บรรทัด 6)\n3. เก็บผลลง `Map` พร้อมเวลาหมดอายุ แล้วคืนค่า (บรรทัด 7–8)\n\nอายุ TTL เริ่มนับ**หลังจาก** `load()` เสร็จ ไม่ใช่ตอนเริ่มโหลด\n\n## จุดที่น่าจะพังตอน request เข้าพร้อมกันเยอะๆ\n\n**1. Cache stampede (หนักสุด)**\n`Map` ถูกเขียนหลัง `await load()` เสร็จเท่านั้น ระหว่างที่รออยู่ request อื่นของ key เดียวกันจะมองว่ายังไม่มี cache แล้วเรียก `load()` ซ้ำเอง\n\nเช่น `load()` ใช้เวลา 500ms และมี 200 request/วินาที ตอน cache ว่างหรือเพิ่งหมดอายุจะยิง DB หรือ API ราว 100 ครั้งแทนที่จะเป็นครั้งเดียว ถ้า backend ช้าลงเพราะโหลดนี้ ช่วงรอก็ยาวขึ้นและยิงซ้ำมากขึ้นอีก\n\n**2. ข้อมูลเก่าทับข้อมูลใหม่**\nเป็นผลต่อจากข้อ 1: โหลด A เริ่มก่อนและได้ข้อมูลเก่า โหลด B เริ่มทีหลังและได้ข้อมูลใหม่ ถ้า B เสร็จก่อน A ค่าของ A จะเขียนทับ และข้อมูลเก่าจะค้างไปอีกเต็ม TTL\n\n**3. ตอน backend ล่ม ยิ่งโดนยิงซ้ำ**\nถ้า `load()` throw จะไม่มีอะไรถูกเก็บ ทุก request ที่ตามมาจึงลองโหลดใหม่หมด\n\n**4. ไม่มี timeout**\nถ้า `load()` ค้าง ทุก request ของ key นั้นจะเรียก `load()` ของตัวเองแล้วค้างตาม connection pool อาจเต็มได้ ยกเว้นว่า `load()` จัดการ timeout เองอยู่แล้ว\n\n**5. หน่วยความจำโตไม่จำกัด**\nไม่มีการลบ entry ที่หมดอายุและไม่จำกัดขนาด entry จะถูกเขียนทับเฉพาะเมื่อ key เดิมถูกโหลดใหม่ ถ้า key มาจากข้อมูลใน request (เช่น user id หรือ query string) หน่วยความจำจะโตไปเรื่อยๆ\n\n## ข้อสังเกตอื่น\n- ค่าที่คืนเป็น reference เดียวกัน ถ้าผู้เรียกคนหนึ่งแก้ object คนอื่นจะเห็นค่าที่ถูกแก้ด้วย\n- cache แยกกันในแต่ละ process ถ้ารันหลาย instance แต่ละตัวจะโหลดเองและอาจเห็นข้อมูลไม่ตรงกัน\n\n## ถ้าจะแก้ภายหลัง\nผมแนะนำให้เริ่มจาก**เก็บ promise ของการโหลดที่กำลังทำอยู่** ให้ request อื่นของ key เดียวกันรอ promise เดิม และลบออกเมื่อโหลดล้มเหลว วิธีนี้แก้ข้อ 1 และข้อ 2 (ภายใน process เดียว) จากนั้นค่อยเพิ่ม timeout และจำกัดขนาด cache ส่วนข้อ 4 ต้องระวังเป็นพิเศษ เพราะเมื่อแชร์ promise แล้ว โหลดที่ค้างจะทำให้ทุก request ของ key นั้นค้างไปด้วยจนกว่าจะมี timeout\n\nผมยังไม่ได้แก้โค้ด และข้อทั้งหมดมาจากการอ่านโค้ด ยังไม่ได้ทดสอบโหลดจริง ผมค้นในโฟลเดอร์โปรเจกต์แล้วไม่เจอจุดที่เรียก `cached()` จึงยังบอกไม่ได้ว่าข้อไหนจะกระทบจริงแค่ไหน",
+    "หลักๆ มี 4 แบบ\n\n| แบบ | วิธีทำ | ข้อดี | ข้อเสีย |\n|---|---|---|---|\n| **1. แยก Map เก็บ promise ที่กำลังโหลด** | request แรกเรียก `load()` ที่เหลือรอ promise เดียวกัน | แก้น้อย พฤติกรรมเดิมแทบไม่เปลี่ยน | กันได้แค่ใน process เดียว |\n| **2. เก็บ promise ลง `store` เลย** | ใช้ Map เดียว เก็บ promise แทนค่า | โค้ดสั้น | ต้องจัดการเอง ทั้งการลบตอนโหลดพลาดและการเริ่มนับ TTL |\n| **3. Stale-while-revalidate** | หมดอายุแล้วคืนค่าเก่าไปก่อน แล้วโหลดใหม่เบื้องหลัง | แทบไม่มีใครต้องรอตอนหมดอายุ | ได้ข้อมูลเก่าช่วงหนึ่ง และยังต้องใช้แบบ 1 หรือ 2 ร่วมด้วย |\n| **4. Lock กลาง (เช่น Redis)** | ให้ instance เดียวได้สิทธิ์โหลด | กันข้าม instance ได้ | ซับซ้อน ต้องมี cache กลาง และต้องจัดการ lock ค้าง |\n\n## แนะนำแบบ 1\n\nหน้าตาประมาณนี้ (ยังไม่ได้ใส่ลงไฟล์):\n\n```js\nconst store = new Map();\nconst pending = new Map();\n\nexport async function cached(key, ttlMs, load) {\n  const hit = store.get(key);\n  if (hit && hit.expires > Date.now()) return hit.value;\n\n  let promise = pending.get(key);\n  if (!promise) {\n    promise = Promise.resolve()\n      .then(load)\n      .then((value) => {\n        store.set(key, { value, expires: Date.now() + ttlMs });\n        return value;\n      })\n      .finally(() => pending.delete(key));\n    pending.set(key, promise);\n  }\n  return promise;\n}\n```\n\nสิ่งที่ต้องรู้ก่อนใช้:\n- **โหลดพลาด:** ทุกคนที่รออยู่จะได้ error เดียวกัน และ request ถัดไปจะลองใหม่ได้\n- **โหลดค้าง:** ทุก request ของ key นั้นจะค้างตาม จึงควรให้ `load()` มี timeout\n- **backend ล่ม:** จะเหลือการโหลดพร้อมกันครั้งเดียวต่อ key แต่ยังลองใหม่เรื่อยๆ ถ้าต้องการเว้นช่วงต้องเพิ่มเอง\n\nถ้ารันหลาย instance แบบ 1 จะยังโหลดได้สูงสุดพร้อมกันเท่าจำนวน instance ต่อ key ซึ่งมักรับได้ ผมจะใช้แบบ 4 ก็ต่อเมื่อ `load()` แพงมากจนแค่นั้นก็ยังหนักเกินไป ส่วนแบบ 3 ค่อยเพิ่มถ้าเจอว่า latency พุ่งตอน cache หมดอายุ และข้อมูลเก่าเล็กน้อยเป็นเรื่องที่รับได้\n\nถ้าต้องการให้แก้ลงไฟล์ บอกได้เลยครับ",
+    "แก้ `src/cache.mjs` แล้วครับ ใช้แบบ 1 คือเพิ่ม `pending` Map เก็บ promise ที่กำลังโหลด request ที่เข้ามาพร้อมกันใน key เดียวกันจะรอ promise เดียวกัน วิธีเรียก `cached()` เหมือนเดิม\n\n**ถ้า load พัง รอบต่อไปลองใหม่ได้** เพราะ `.finally()` ลบ promise ออกจาก `pending` ทั้งตอนสำเร็จและตอนพัง และค่าที่พังไม่ถูกเก็บลง cache\n\nผมทดสอบด้วยสคริปต์สั้นๆ แบบรันครั้งเดียว (ไม่ได้เพิ่มไฟล์เทสต์ในโปรเจกต์) ผ่านทั้งหมด:\n- 100 request พร้อมกัน เรียก `load()` ครั้งเดียว\n- 10 request พร้อมกันตอน `load()` พัง เรียกครั้งเดียว และทุกคนได้ error\n- หลังพังแล้วเรียกใหม่ โหลดสำเร็จได้ ทั้งกรณี error แบบ async และแบบ throw ทันที\n\nที่ยังเหลือและไม่ได้แก้ในรอบนี้: ถ้า `load()` ค้าง ทุก request ของ key นั้นจะค้างตาม และ request ใหม่จะไม่เริ่มโหลดเองจนกว่าตัวที่ค้างจะจบ ดังนั้น `load()` ควรมี timeout ส่วนเรื่องหน่วยความจำโตไม่จำกัดยังเป็นเหมือนเดิม",
+    "แก้แล้ว และ `node test-report.mjs` ผ่าน (`ok`) มีสาเหตุสองอย่าง:\n\n1. **ส่วนลด** (`src/orders.mjs`): `discountPercent` เป็นเปอร์เซ็นต์ แต่โค้ดเอาไปลบเป็นจำนวนเงินตรงๆ เช่น ยอด 500 ลด 10% ได้ 490 แทนที่จะเป็น 450 ตอนนี้คิดเป็นเปอร์เซ็นต์แล้ว\n2. **ออเดอร์ยกเลิก** (`src/report.mjs`): โค้ดเช็ก `'canceled'` (l ตัวเดียว) แต่ข้อมูลในเทสต์ใช้ `'cancelled'` (l สองตัว) ออเดอร์ที่ยกเลิกจึงถูกนับเป็นรายได้\n\nสิ่งที่ควรรู้:\n- **สาเหตุของส่วนลดอยู่นอก `report.mjs`:** ผมแก้ที่ `orderTotal()` ใน `orders.mjs` ถ้ามีที่อื่นนอกโปรเจกต์นี้เรียกใช้ ยอดจะเปลี่ยนตามด้วย\n- **ตัวสะกดสถานะ:** ผมให้ข้ามทั้งสองแบบ เพราะไม่เห็นโค้ดที่เป็นคนกำหนดค่าสถานะ ถ้าระบบจริงใช้แบบเดียวแน่นอน จะตัดอีกแบบออกก็ได้\n- **ตัวเลขที่บัญชี:** เทสต์ครอบคลุมแค่ตัวอย่างเล็กๆ ควรรันกับข้อมูลเดือนที่ยอดไม่ตรงแล้วเทียบกับบัญชีอีกครั้ง โดยเฉพาะเรื่องการปัดเศษ โค้ดปัดเป็นสองตำแหน่งทีละออเดอร์ และยอดรวมไม่ได้ปัดซ้ำ",
+    "เพิ่ม validation ใน `validateSignup` ที่ `src/signup.mjs` แล้วครับ คืน error แยกตาม field และคืน `{}` ถ้าผ่านหมด\n\n| field | เงื่อนไขที่ถือว่า error | ข้อความ |\n|---|---|---|\n| `email` | ไม่มี `@` | กรุณากรอกอีเมลให้ถูกต้อง |\n| `password` | สั้นกว่า 8 ตัว | รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร |\n| `phone` | กรอกมาแต่ไม่ใช่ตัวเลข 10 หลักขึ้นต้นด้วย 0 | กรุณากรอกเบอร์โทรศัพท์เป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0 |\n\nทดสอบด้วยสคริปต์แบบรันครั้งเดียวแล้วผ่านทั้งหมด\n\nกรณีที่โจทย์ไม่ได้ระบุ ผมตัดสินใจไว้แบบนี้:\n- ไม่กรอก `email` หรือ `password` ถือว่า error\n- `phone` ที่เป็น `undefined`, `null` หรือ `\"\"` ถือว่าไม่กรอก\n- เบอร์ที่มีขีดหรือเว้นวรรค เช่น `081-234-5678` ถือว่า error ถ้าอยากให้รับได้ ต้องตัดตัวคั่นออกก่อนตรวจ\n\nemail ตรวจแค่ว่ามี `@` ตามที่ขอ ค่าอย่าง `@` ตัวเดียวจึงยังผ่าน",
+    "เพิ่มคำสั่ง `search` และ `stats` ใน `src/todo.mjs` แล้ว และเพิ่มเทสต์ใน `test-todo.mjs` รันผ่านทั้ง `test-todo.mjs` และ `test-report.mjs`\n\n- **`search <คำ>`:** ไม่สนตัวพิมพ์เล็กใหญ่ และแสดงบรรทัดแบบเดียวกับ `list` เลขหน้ารายการเป็นเลขเดิมจาก `list` จึงเอาไปใช้กับ `done` ได้เลย ถ้าไม่เจอจะไม่แสดงอะไร\n- **`stats`:** แสดงแบบ `1/2 done` และเป็น `0/0 done` เมื่อไม่มีรายการ\n\nเทสต์ใหม่ครอบคลุมการค้นด้วยตัวพิมพ์ใหญ่ ภาษาไทย คำที่ไม่เจอ และ `stats` ทั้งตอนว่างและตอนมีรายการ\n\nถ้าสั่ง `search` โดยไม่ใส่คำ จะแสดงทุกรายการ",
+    "ข้อความนี้ก๊อปไปวางได้เลยครับ\n\n---\n\n**สรุปงานวันนี้**\n\n**แก้บั๊ก**\n- **ยอดรายงานไม่ตรง** (`orders.mjs`, `report.mjs`)\n  - ส่วนลดแบบเปอร์เซ็นต์ถูกหักเป็นจำนวนเงิน ตอนนี้คิดเป็นเปอร์เซ็นต์แล้ว\n  - ออเดอร์ที่ยกเลิกถูกนับเป็นรายได้เพราะสะกดสถานะไม่ตรงกัน ตอนนี้ข้ามทั้ง `cancelled` และ `canceled`\n- **cache โหลดซ้ำ** (`cache.mjs`): request ที่เข้ามาพร้อมกันใน key เดียวกันจะรอการโหลดครั้งเดียว ถ้าโหลดพัง รอบต่อไปลองใหม่ได้\n\n**ฟีเจอร์ใหม่**\n- **ฟอร์มสมัครสมาชิก** (`signup.mjs`): ตรวจ email, password และ phone (ไม่บังคับกรอก) พร้อมข้อความ error ภาษาไทย\n- **todo** (`todo.mjs`): เพิ่มคำสั่ง `search` และ `stats`\n\n**การทดสอบ**\n- `test-report.mjs` และ `test-todo.mjs` ผ่าน (เพิ่มเทสต์ของ `search` และ `stats` แล้ว)\n- cache และ signup ทดสอบด้วยสคริปต์ครั้งเดียวผ่าน แต่ยังไม่มีไฟล์เทสต์ในโปรเจกต์ และยังไม่ได้ทดสอบโหลดจริง\n\n**ที่ต้องทำต่อ / ระวัง**\n- ควรรันรายงานกับข้อมูลจริงแล้วเทียบกับยอดบัญชีอีกครั้ง\n- `orderTotal()` เปลี่ยนวิธีคิดส่วนลด ที่อื่นที่เรียกใช้จะได้ยอดใหม่ด้วย\n- cache: `load()` ควรมี timeout เพราะถ้าค้าง request ของ key นั้นจะค้างตามกันหมด\n- cache: หน่วยความจำยังโตได้ไม่จำกัด และกันโหลดซ้ำได้เฉพาะภายใน process เดียว\n\n---\n\nถ้าอยากได้แบบสั้นสำหรับแชต หรือทำเป็นหน้าเว็บให้ทีมเปิดอ่าน บอกได้ครับ"
+   ]
+  },
+  {
+   "arm": "interpreter",
+   "run": 2,
+   "passed": 8,
+   "checks": 8,
+   "failures": [],
+   "cost_usd": 0.2442,
+   "other_models_usd": 0.0056,
+   "output_tokens": 7392,
+   "input_tokens": 818181,
+   "cache_write_first": 10639,
+   "reply_thai_chars": 3717,
+   "tool_thai_chars": 130,
+   "seconds": 92.1,
+   "by_prompt": [
+    {
+     "input": 6,
+     "cache_write": 10639,
+     "cache_read": 103698,
+     "output": 907,
+     "claude_usd": 0.062008,
+     "translation_usd": 0.002598,
+     "requests": 3
+    },
+    {
+     "input": 4,
+     "cache_write": 787,
+     "cache_read": 38274,
+     "output": 461,
+     "claude_usd": 0.011593,
+     "translation_usd": 0.001035,
+     "requests": 1
+    },
+    {
+     "input": 6,
+     "cache_write": 1577,
+     "cache_read": 78657,
+     "output": 1119,
+     "claude_usd": 0.025376,
+     "translation_usd": 0.000551,
+     "requests": 3
+    },
+    {
+     "input": 14,
+     "cache_write": 3904,
+     "cache_read": 253195,
+     "output": 1493,
+     "claude_usd": 0.055894,
+     "translation_usd": 0.0002,
+     "requests": 9
+    },
+    {
+     "input": 8,
+     "cache_write": 1354,
+     "cache_read": 134471,
+     "output": 1244,
+     "claude_usd": 0.031319,
+     "translation_usd": 0.000641,
+     "requests": 4
+    },
+    {
+     "input": 8,
+     "cache_write": 2826,
+     "cache_read": 139892,
+     "output": 1208,
+     "claude_usd": 0.037389,
+     "translation_usd": 0.0003,
+     "requests": 7
+    },
+    {
+     "input": 4,
+     "cache_write": 135,
+     "cache_read": 48722,
+     "output": 960,
+     "claude_usd": 0.01502,
+     "translation_usd": 0.000235,
+     "requests": 1
+    }
+   ],
+   "replies": [
+    "`src/cache.mjs` เป็น in-memory cache ที่สร้างบน `Map` เมื่อเรียก `cached(key, ttlMs, load)`:\n\n1. ถ้า `key` มีค่าที่ยังไม่หมดอายุ ฟังก์ชันจะคืนค่านั้นทันที\n2. ถ้าไม่มี ฟังก์ชันจะเรียก `load()` รอผลลัพธ์ เก็บค่าไว้ `ttlMs` มิลลิวินาที นับจากตอนที่ load เสร็จ แล้วคืนค่านั้น\n\nจุดอ่อนเหล่านี้เมื่อมี request พร้อมกันจำนวนมาก:\n\n- **Cache stampede (ปัญหาหลัก):** ค่าจะถูกเก็บลง cache ก็ต่อเมื่อ `load()` ทำงานเสร็จ ถ้ามี request 100 ตัวสำหรับ key เดียวกันเข้ามาตอนที่ key นั้นหายไปหรือหมดอายุแล้ว `load()` จะถูกเรียก 100 ครั้ง ซึ่งอาจทำให้ database หรือ API ที่อยู่ด้านหลังรับภาระไม่ไหว โดยเฉพาะเมื่อ key ที่ถูกใช้บ่อยหมดอายุ\n- **ข้อมูลเก่าอาจเขียนทับข้อมูลใหม่:** เมื่อ `load()` หลายตัวของ key เดียวกันทำงานซ้อนกัน ตัวที่เสร็จทีหลังสุดจะเป็นค่าที่ถูกเก็บไว้ load ที่เริ่มก่อนแต่ทำงานช้า อาจเขียนทับค่าที่สดกว่า และค่านั้นจะค้างอยู่เต็ม TTL\n- **ความล้มเหลวสะสม:** ถ้า `load()` throw ออกมา จะไม่มีอะไรถูกเก็บลง cache และค่าเก่าที่หมดอายุแล้วก็ไม่ถูกส่งกลับไปใช้ ขณะที่ backend กำลังมีปัญหา ทุก request ใหม่จะเรียกมันซ้ำ ซึ่งอาจทำให้ช่วงที่ระบบล่มหนักขึ้นไปอีก\n- **Memory เพิ่มขึ้นเรื่อยๆ:** entry ที่หมดอายุแล้วไม่เคยถูกลบ และ `Map` ไม่มีขีดจำกัดขนาด เรื่องนี้สำคัญถ้า key หลากหลายมาก เช่น แยกตามผู้ใช้หรือ query string\n\nวิธีแก้ stampede ที่นิยมใช้คือเก็บ pending promise ไว้ตาม key เพื่อให้ request ที่เข้ามาพร้อมกันใช้ `load()` ตัวเดียวกัน และลบ promise นั้นออกถ้าล้มเหลว วิธีนี้ยังช่วยกันไม่ให้มีการโหลด key เดียวกันซ้อนกัน แต่ไม่ได้แก้ปัญหา memory ที่เพิ่มขึ้น ถ้า `load()` ค้างอยู่ request ทุกตัวที่รอ key นั้นจะถูกบล็อกไปด้วย ดังนั้นการแก้ไขควรมี timeout ด้วย\n\nผมไม่พบโค้ดในโปรเจกต์นี้ที่เรียก `cached()` ดังนั้นปัญหาเหล่านี้จะส่งผลมากหรือน้อยขึ้นอยู่กับ key และ traffic จริงของคุณ ผมยังไม่ได้แก้โค้ดใดเลยและยังไม่ได้รัน load test ข้อสรุปเหล่านี้มาจากการอ่านโค้ดเท่านั้น",
+    "มีวิธีหลักอยู่ 4 แบบ\n\n1. **แชร์ pending promise:** เก็บ `Map` ที่สองสำหรับ load ที่กำลังทำงานอยู่ เพื่อให้ request ที่ขอ key เดียวกันรอ `load()` ตัวเดียวกัน แล้วลบ entry ออกเมื่อ load สำเร็จหรือล้มเหลว วิธีนี้เล็กและไม่ต้องแก้โค้ดฝั่ง caller\n2. **ส่งข้อมูลเก่าระหว่างรีเฟรช:** คืนค่าที่หมดอายุทันที และให้ background load หนึ่งครั้งไปรีเฟรชข้อมูล request จะรอน้อยลง แต่อาจได้ข้อมูลเก่า และการโหลดครั้งแรกของ key ยังต้องใช้วิธีที่ 1\n3. **รีเฟรชก่อนหมดอายุ:** โหลด key ที่ถูกเรียกบ่อยใหม่ด้วย timer หรือก่อนหมดอายุไม่นาน วิธีนี้เหมาะกับ key ไม่กี่ตัวที่รู้ล่วงหน้า แต่จะเปลืองงานกับ key ที่ไม่มีใครขอ\n4. **Lock ข้ามโปรเซส:** ใช้ shared lock เช่นใน Redis วิธีนี้คุ้มก็ต่อเมื่อคุณรันหลาย server instance และแค่ให้โหลดหนึ่งครั้งต่อ instance ก็ยังมากเกินไป\n\nผมแนะนำแบบที่ 1 เพราะแก้ปัญหาที่คุณอธิบายมาได้ด้วยโค้ดและความซับซ้อนน้อยที่สุด ให้เพิ่ม timeout ให้ `load()` ไปพร้อมกับวิธีนี้ด้วย ไม่เช่นนั้น load ที่ค้างไว้เพียงครั้งเดียวจะบล็อกทุก request ที่รอ key นั้นอยู่ ถ้าหลังจากหมดอายุแล้วยังรอนานเกินไป และยอมรับข้อมูลที่เก่าลงเล็กน้อยได้ ค่อยเพิ่มแบบที่ 2 ทีหลังก็ได้",
+    "ผมอัปเดต `src/cache.mjs` แล้ว ตอนนี้ request ที่เข้ามาพร้อมกันสำหรับ key เดียวกันจะใช้ `load()` ร่วมกันเพียงครั้งเดียว load ที่ล้มเหลวจะถูกลบออกจากรายการ pending ทำให้การเรียกครั้งถัดไปลองใหม่ได้ test ชั่วคราวผ่าน: เรียก 100 ครั้งพร้อมกัน `load()` ทำงานแค่ครั้งเดียว และการเรียกหลัง load ที่ล้มเหลวทั้งแบบ throw ทันที (synchronous) และแบบ async โหลดสำเร็จ\n\nผมไม่ได้เพิ่ม timeout เพื่อให้การเปลี่ยนแปลงเรียบง่ายที่สุด ถ้า `load()` ค้างและไม่จบ request ทุกตัวที่ใช้ key นั้นจะรอไปด้วย และจะไม่มีการ retry เกิดขึ้น ถ้า `load()` ของคุณไม่มี timeout ของตัวเอง ต้องตัดสินใจว่าจะกำหนดเวลาจำกัดกี่วินาที แล้วผมเพิ่มให้ได้",
+    "สองบั๊กของ report ได้รับการแก้ไขแล้ว และ `node test-report.mjs` ผ่านแล้ว กำลังเขียนสรุปผลอยู่",
+    "`validateSignup` ใน `src/signup.mjs` ตอนนี้คืนค่า error แยกตาม field หรือ `{}` ถ้าไม่มี error แล้ว และ test ชั่วคราวผ่าน ข้อความของ phone คือ \"กรุณากรอกเบอร์โทรศัพท์เป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0\" การตรวจ email ดูแค่ว่ามี `@` ตามที่ระบุไว้ ดังนั้นค่าอย่าง `@` เพียงตัวเดียวจะผ่าน\n\nเกี่ยวกับบั๊กรายงานก่อนหน้า `orderTotal` ใน `src/orders.mjs` เคยหักเปอร์เซ็นต์ส่วนลดเป็นจำนวนเงินคงที่ และ `src/report.mjs` เช็ค `canceled` ขณะที่ข้อมูล test ใช้ `cancelled` ตอนนี้จึงข้ามทั้งสองการสะกดแล้ว `node test-report.mjs` ผ่าน ยอดรวมที่เคยส่งให้บัญชีจากโค้ดเก่าน่าจะผิดสำหรับออเดอร์ที่มีส่วนลดหรือถูกยกเลิก จึงควรคำนวณใหม่",
+    "ผมเพิ่มคำสั่ง `search` และ `stats` ใน `src/todo.mjs` และเพิ่ม test สำหรับคำสั่งทั้งสองใน `test-todo.mjs` แล้ว `node test-todo.mjs` ผ่าน `search` เก็บหมายเลขของแต่ละรายการไว้ตามที่แสดงในคำสั่ง `list` จึงใช้หมายเลขนั้นกับ `done` ได้เลย",
+    "นี่คือข้อความที่คุณเอาไปวางให้ทีมได้ เขียนเป็นภาษาไทย:\n\n---\n\n**สรุปการแก้ไขวันนี้**\n\n1. **แคช (`src/cache.mjs`)**: request ที่เข้ามาพร้อมกันด้วย key เดียวกันจะใช้ `load()` ร่วมกัน ไม่โหลดซ้ำ ถ้าโหลดพัง รอบต่อไปจะลองใหม่\n2. **รายงานยอดรวม (`src/orders.mjs`, `src/report.mjs`)**: แก้ส่วนลดที่ถูกหักเป็นจำนวนเงินแทนเปอร์เซ็นต์ และแก้ออเดอร์ที่ยกเลิก (`cancelled`) ที่ยังถูกนับเป็นรายได้\n3. **ฟอร์มสมัคร (`src/signup.mjs`)**: เพิ่มการตรวจอีเมล รหัสผ่าน (อย่างน้อย 8 ตัว) และเบอร์โทร (ไม่บังคับกรอก)\n4. **Todo (`src/todo.mjs`)**: เพิ่มคำสั่ง `search` และ `stats`\n\n**การทดสอบ:** `test-report.mjs` และ `test-todo.mjs` ผ่าน ส่วนแคชและฟอร์มสมัครทดสอบด้วยสคริปต์ชั่วคราวผ่าน แต่ยังไม่มีไฟล์ test ในโปรเจกต์ และยังไม่ได้ทำ load test\n\n**เรื่องที่ต้องตามต่อ**\n- ยอดที่เคยส่งให้บัญชี ถ้าคำนวณจากโค้ดเก่าและมีออเดอร์ที่มีส่วนลดหรือถูกยกเลิก น่าจะผิด ควรคำนวณใหม่\n- แคชยังไม่มี timeout ถ้า `load()` ค้าง request ของ key นั้นจะค้างตามกันหมด\n- แคชยังไม่ลบข้อมูลหมดอายุและไม่จำกัดขนาด หน่วยความจำอาจโตขึ้นเรื่อยๆ\n- การตรวจอีเมลดูแค่ว่ามี `@`"
+   ],
+   "replies_stored": [
+    "`src/cache.mjs` is an in-memory cache built on a `Map`. When you call `cached(key, ttlMs, load)`:\n\n1. If `key` has a value that has not expired, the function returns that value immediately.\n2. Otherwise, it calls `load()`, waits for the result, stores it for `ttlMs` milliseconds counted from when the load finished, and returns it.\n\nThese are the weak points under many simultaneous requests:\n\n- **Cache stampede (the main problem):** the value is stored only after `load()` finishes. If 100 requests for the same key arrive while the key is missing or expired, `load()` runs 100 times, which can overload the database or API behind it, especially when a popular key expires.\n- **Older data can overwrite newer data:** when several loads for one key overlap, the load that finishes last wins. A load that started earlier but ran slowly can replace a fresher value and keep it for a full TTL.\n- **Failures pile up:** if `load()` throws, nothing is cached and the old expired value is not served. While the backend is struggling, every new request calls it again, which can make the outage worse.\n- **Memory keeps growing:** expired entries are never deleted, and the `Map` has no size limit. This matters if keys vary widely, for example per user or per query string.\n\nThe usual fix for the stampede is to store the pending promise per key, so that concurrent requests share one `load()`, and to remove that promise if it fails. This also prevents overlapping loads for the same key, but it does not solve the memory growth. A hung `load()` would then block every request waiting on that key, so the fix should include a timeout.\n\nI found no code in this project that calls `cached()`, so how much these problems matter depends on your real keys and traffic. I have not changed any code or run a load test; these points come from reading the code.",
+    "There are four main approaches:\n\n1. **Share the pending promise:** keep a second `Map` of loads in progress, so requests for the same key wait for the same `load()`, and delete the entry when the load succeeds or fails. This is small and needs no change for callers.\n2. **Serve stale data while refreshing:** return the expired value immediately and let one background load refresh it. Requests wait less but can receive old data, and the first load of a key still needs approach 1.\n3. **Refresh before expiry:** reload popular keys on a timer or shortly before they expire. This suits a few known keys, but it wastes work on keys nobody requests.\n4. **Lock across processes:** use a shared lock, for example in Redis. This is only worth it if you run several server instances and even one load per instance is too many.\n\nI recommend approach 1, because it solves the problem you described with the least code and complexity. Add a timeout for `load()` with it, otherwise one hung load blocks every request waiting on that key. You can add approach 2 later if the wait at expiry is still too slow and slightly old data is acceptable.",
+    "I updated `src/cache.mjs` so that concurrent requests for the same key now share one `load()`. A failed load is removed from the pending list, so the next call tries again. A temporary test passed: 100 simultaneous calls ran `load()` once, and calls made after a failed load (thrown synchronously or asynchronously) loaded successfully.\n\nI did not add a timeout, to keep the change as simple as possible. If `load()` hangs and never finishes, every request for that key will wait with it and no retry will happen. If your `load()` has no timeout of its own, you need to decide how many seconds the limit should be, and I can add it.",
+    "The two report bugs are fixed and `node test-report.mjs` now passes; I am writing up the result.",
+    "`validateSignup` in `src/signup.mjs` now returns the errors you described by field, or `{}` when there are none, and a temporary test passed. The phone message is \"กรุณากรอกเบอร์โทรศัพท์เป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0\". The email check only looks for `@` as you specified, so a value such as `@` alone passes.\n\nOn the earlier report bug, `orderTotal` in `src/orders.mjs` subtracted the discount percentage as a fixed amount, and `src/report.mjs` checked for `canceled` while the test data uses `cancelled`, so it now skips both spellings. `node test-report.mjs` passes. Any totals already sent to accounting from the old code are likely wrong for discounted or cancelled orders and are worth recalculating.",
+    "I added the `search` and `stats` commands to `src/todo.mjs` and added tests for them to `test-todo.mjs`, and `node test-todo.mjs` passes. `search` keeps each item's number from `list`, so you can use that number directly with `done`.",
+    "Here is a message you can paste to your team, written in Thai:\n\n---\n\n**สรุปการแก้ไขวันนี้**\n\n1. **แคช (`src/cache.mjs`)**: request ที่เข้ามาพร้อมกันด้วย key เดียวกันจะใช้ `load()` ร่วมกัน ไม่โหลดซ้ำ ถ้าโหลดพัง รอบต่อไปจะลองใหม่\n2. **รายงานยอดรวม (`src/orders.mjs`, `src/report.mjs`)**: แก้ส่วนลดที่ถูกหักเป็นจำนวนเงินแทนเปอร์เซ็นต์ และแก้ออเดอร์ที่ยกเลิก (`cancelled`) ที่ยังถูกนับเป็นรายได้\n3. **ฟอร์มสมัคร (`src/signup.mjs`)**: เพิ่มการตรวจอีเมล รหัสผ่าน (อย่างน้อย 8 ตัว) และเบอร์โทร (ไม่บังคับกรอก)\n4. **Todo (`src/todo.mjs`)**: เพิ่มคำสั่ง `search` และ `stats`\n\n**การทดสอบ:** `test-report.mjs` และ `test-todo.mjs` ผ่าน ส่วนแคชและฟอร์มสมัครทดสอบด้วยสคริปต์ชั่วคราวผ่าน แต่ยังไม่มีไฟล์ test ในโปรเจกต์ และยังไม่ได้ทำ load test\n\n**เรื่องที่ต้องตามต่อ**\n- ยอดที่เคยส่งให้บัญชี ถ้าคำนวณจากโค้ดเก่าและมีออเดอร์ที่มีส่วนลดหรือถูกยกเลิก น่าจะผิด ควรคำนวณใหม่\n- แคชยังไม่มี timeout ถ้า `load()` ค้าง request ของ key นั้นจะค้างตามกันหมด\n- แคชยังไม่ลบข้อมูลหมดอายุและไม่จำกัดขนาด หน่วยความจำอาจโตขึ้นเรื่อยๆ\n- การตรวจอีเมลดูแค่ว่ามี `@`"
+   ]
+  }
+ ]
+}
