@@ -120,9 +120,11 @@ export function keep(english) {
   return [...found];
 }
 
-/** Which of those parts a translation lost. */
+const BASES = { สิบหก: 16, สิบ: 10, แปด: 8, สอง: 2 };
+
+/** Which of those parts a translation lost. Thai writes "base 10" in words. */
 export function lost(english, translation) {
-  const target = digits(tidy(translation));
+  const target = digits(tidy(translation)).replace(/(?<=ฐาน)(?:สิบหก|สิบ|แปด|สอง)/g, (word) => ` ${BASES[word]}`);
   const numbers = new Set(target.match(/\d+(?:[.,:]\d+)*/g) || []);
   return keep(english).filter((v) => (/^[\d.,:]+$/.test(v) ? !numbers.has(v) : !target.includes(v)));
 }
@@ -133,13 +135,23 @@ export function foreign(english, translation) {
   return [...new Set(words)].filter((w) => !tidy(translation).includes(w));
 }
 
-/** Latin words in a translation that the English gives no reason for. Only useful for other scripts. */
-export function invented(english, translation) {
-  if (languages(translation).vi) return [];
+/** Latin words in a translation that the English gives no reason for. Vietnamese is written in Latin letters itself. */
+export function invented(english, translation, lang) {
+  if (lang === 'vi') return [];
   const source = english.toLowerCase();
   const words = translation.replace(CODE, ' ').match(/[A-Za-z]{3,}/g) ?? [];
   return [...new Set(words)].filter((w) => !source.includes(w.toLowerCase().slice(0, Math.max(3, Math.ceil(w.length * 0.6)))));
 }
+
+/** Words in a third language, which a small model slips in now and then, as in "กลางchừng". */
+export function stray(english, translation, lang) {
+  const own = lang === 'ja' || lang === 'zh' ? /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]/gu : lang === 'vi' ? /\p{Script=Latin}/gu : SCRIPTS[lang];
+  const others = translation.normalize('NFC').replace(CODE, ' ').replace(own, ' ').match(/\p{L}+/gu) ?? [];
+  return [...new Set(others)].filter((word) => /[^A-Za-z]/.test(word) && !english.normalize('NFC').includes(word));
+}
+
+/** What a person said in their own words: a prompt without code, quoted text and pasted blocks, cut to a few lines. */
+export const spoken = (text) => protect(text).bare.replace(/\[\[\d+\]\]/g, ' ').replace(CODE, ' ').replace(QUOTES, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
 
 /** How many questions a text asks, outside code. Thai has no full stop, so there the mark is what shows one. */
 export const questions = (text) => count(text.replace(CODE, ' '), /[?？؟]+/g);

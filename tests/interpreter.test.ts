@@ -11,14 +11,15 @@ const TABLE: Record<string, string> = {
   [TYPED]: "Take a look at cart.js, but don't fix it yet.",
 }
 
-/** The engine beneath the plugin. `answer` is the translator, given the text and which try this is. */
-function engine(on: any, { answer = (text: string, _: number) => TABLE[text] ?? '', surfaces = ['terminal'], store = {}, model = 'claude-opus-5-6', reply = ENGLISH, version = '2.1.358' } = {}) {
-  const seen = { env: {} as Record<string, string | undefined>, asked: [] as string[], prompts: [] as any[], drawn: [] as string[], turns: [] as number[] }
+/** The engine beneath the plugin. `answer` is the translator, given the text and which try this is; null is no answer. */
+function engine(on: any, { answer = ((text) => TABLE[text] ?? '') as (text: string, nth: number) => string | null | Promise<string | null>, surfaces = ['terminal'], store = {}, model = 'claude-opus-5-6', reply = ENGLISH, version = '2.1.358' } = {}) {
+  const seen = { env: {} as Record<string, string | undefined>, asked: [] as string[], prompts: [] as any[], drawn: [] as string[], sent: [] as string[], systems: [] as string[], waits: 0 }
   mock.store(on, store)
   const session = mock.session(on)
   const said: any[] = []
   on('env.get', (_: any, e: any) => ({ value: seen.env[e.name] }))
   on('env.set', (_: any, e: any) => { seen.env[e.name] = e.value; return { value: undefined } })
+  on('clock.sleep', () => { seen.waits += 1; return { value: undefined } })
   on('session.surfaces', () => ({ value: surfaces }))
   on('session.model', () => ({ value: model }))
   on('session.version', () => ({ value: { version } }))
@@ -29,12 +30,14 @@ function engine(on: any, { answer = (text: string, _: number) => TABLE[text] ?? 
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('turn.complete', () => ({ text: '' }))
   on('prompt.submit', (_: any, e: any) => { seen.prompts.push(e); return { text: e.text, context: e.context } })
-  on('model.complete', (_: any, e: any) => {
+  on('model.complete', async (_: any, e: any) => {
     const last = e.promptMessages.at(-1).content[0].text
     const text = /<text>\n([\s\S]*?)\n<\/text>/.exec(last)![1]
     seen.asked.push(text)
-    seen.turns.push(e.promptMessages.length)
-    return { value: { isAnswered: true, text: answer(text, seen.asked.filter((t) => t === text).length), usage: {} } }
+    seen.systems.push(e.system)
+    seen.sent.push(JSON.stringify(e.promptMessages.slice(-5)))
+    const said = await answer(text, seen.asked.filter((t) => t === text).length)
+    return { value: said === null ? { isAnswered: false, reason: 'api-error', usage: {} } : { isAnswered: true, text: said, usage: {} } }
   })
   on('turn.step', async function* (_: any, e: any) {
     // Cut every few characters, the way a reply arrives.
@@ -112,7 +115,9 @@ test('a question that lost its mark is asked for again, without the parts before
   await submit($, TYPED)
   expect(await step($)).toBe(THAI)
   expect(seen.asked.filter((t) => t.includes('Should'))).toHaveLength(2)
-  expect(seen.turns.at(-1)).toBeLessThan(seen.turns.at(-2))
+  expect(seen.sent.at(-2)).toContain('บรรทัด 6 ผิด')
+  expect(seen.sent.at(-1)).not.toContain('บรรทัด 6 ผิด')
+  expect(seen.sent.at(-1)).toContain('ให้ถามกลับว่าจะแก้เลยไหม')
 })
 
 test('a suggestion that turned into a decision is asked for again', async ($, on) => {
@@ -138,6 +143,50 @@ test("Claude's English is shown when the translator fails", async ($, on) => {
   await start($)
   await submit($, TYPED)
   expect(await step($)).toBe(ENGLISH)
+})
+
+test('when no answer comes, it waits a moment and asks again', async ($, on) => {
+  const { seen } = engine(on, { answer: (text, nth) => (nth < 3 ? null : TABLE[text]) })
+  await start($)
+  await submit($, TYPED)
+  expect(await step($)).toBe(THAI)
+  expect(seen.waits).toBe(4)
+})
+
+test('with no connection it stops waiting, so the reply still comes', async ($, on) => {
+  const { seen } = engine(on, { reply: 'One is here.\n\nTwo is here.\n\nThree is here.\n\nFour is here.\n\nFive is here.', answer: () => null })
+  await start($)
+  await submit($, TYPED)
+  for (let i = 0; i < 3; i += 1) await step($)
+  expect(seen.waits).toBeLessThan(11)
+})
+
+test('stopping a reply does not count as a translator that is gone', async ($, on) => {
+  let stop = () => {}
+  const stopped = new Promise<void>((resolve) => { stop = resolve })
+  const { seen } = engine(on, {
+    reply: 'One is here.\n\nTwo is here.\n\nThree is here.\n\nFour is here.\n\nFive is here.',
+    answer: async (text) => {
+      if (!text.startsWith('One')) return stopped.then(() => null)
+      while (seen.asked.length < 5) await new Promise((resolve) => setTimeout(resolve, 5))
+      return 'หนึ่งอยู่ที่นี่'
+    },
+  })
+  await start($)
+  await submit($, TYPED)
+  for await (const _ of $.turn.step({ turnId: 't1', index: 0, model: 'opus', messageCount: 1 }) as any) break
+  stop()
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  await submit($, TYPED)
+  expect(seen.env.OPENNATIVE_INTERPRETER).toBe('1')
+})
+
+test('a line that comes back as two paragraphs is made one line', async ($, on) => {
+  const reply = 'I wrote tests for `cart.js`. They all pass now.'
+  engine(on, { reply, answer: () => 'เขียน test ให้ `cart.js` แล้ว\n\nตอนนี้ผ่านหมด' })
+  await start($)
+  await submit($, TYPED)
+  expect(await step($)).toBe('เขียน test ให้ `cart.js` แล้ว ตอนนี้ผ่านหมด')
 })
 
 test('Claude writes the replies itself again once the translator stops answering', async ($, on) => {
@@ -266,6 +315,41 @@ test('translations come back when the conversation is resumed, and the interpret
   expect(seen.prompts[0].context.join()).toContain('interpreter is on')
 })
 
+test("the translator is given the person's own words, without code, quotes or commands", async ($, on) => {
+  const { said, seen } = engine(on)
+  await start($)
+  await submit($, 'ดูเรื่องแต้มให้หน่อย\n```js\nconst secret = 1\n```\nแล้วเปลี่ยนข้อความ "คะแนนไม่พอ" ด้วย')
+  await submit($, '/deploy ออกเวอร์ชันใหม่', { name: 'deploy', args: 'ออกเวอร์ชันใหม่' })
+  await step($)
+  const system = seen.systems.at(-1)!
+  expect(system).toContain('<developer>\nดูเรื่องแต้มให้หน่อย แล้วเปลี่ยนข้อความ ด้วย\n</developer>')
+  expect(system).not.toContain('secret')
+  expect(system).not.toContain('เวอร์ชัน')
+
+  // Another conversation brings its own words.
+  said.push({ role: 'user', text: '', toolUses: [], name: 'opennative.said', data: { pairs: [[ENGLISH, THAI]], lately: ['ออเดอร์นี้จ่ายหรือยัง'] } })
+  await start($)
+  await submit($, TYPED)
+  await step($)
+  expect(seen.systems.at(-1)).toContain(`<developer>\nออเดอร์นี้จ่ายหรือยัง\n${TYPED}\n</developer>`)
+})
+
+test('a note from the translator is not shown', async ($, on) => {
+  const note = 'ไม่มีข้อความให้แปลในส่วนนี้ มีเพียงประโยคที่ดูเหมือนยังไม่ครบ ส่งรายการการเปลี่ยนแปลงที่ต้องใช้มาอีกครั้งได้เลยครับ'
+  engine(on, { reply: 'These are the changes it would need:', answer: (_, tries) => (tries === 1 ? note : 'ต้องเปลี่ยนตามนี้:') })
+  await start($)
+  await submit($, TYPED)
+  expect(await step($)).toBe('ต้องเปลี่ยนตามนี้:')
+})
+
+test('letters from a third language are asked for again', async ($, on) => {
+  const { seen } = engine(on, { reply: 'If a save fails partway, the old file stays.', answer: (_, tries) => (tries === 1 ? 'ถ้าบันทึกล้มเหลวกลางchừng ไฟล์เดิมยังอยู่' : 'ถ้าบันทึกล้มเหลวกลางทาง ไฟล์เดิมยังอยู่') })
+  await start($)
+  await submit($, TYPED)
+  expect(await step($)).toBe('ถ้าบันทึกล้มเหลวกลางทาง ไฟล์เดิมยังอยู่')
+  expect(seen.asked.length).toBe(2)
+})
+
 test('the translations of a turn are kept with the conversation', async ($, on) => {
   const { session } = engine(on)
   await start($)
@@ -273,5 +357,5 @@ test('the translations of a turn are kept with the conversation', async ($, on) 
   await step($)
   await $.turn.complete({ turnId: 't1', reason: 'answer', text: ENGLISH } as any)
   const rows = session.appended().filter((r) => r.message.name === 'opennative.said')
-  expect(rows.map((r) => (r.message as any).data)).toEqual([{ pairs: [[ENGLISH, THAI]] }])
+  expect(rows.map((r) => (r.message as any).data)).toEqual([{ pairs: [[ENGLISH, THAI]], lately: ['ช่วยดู cart.js ให้หน่อย ยังไม่ต้องแก้'] }])
 })

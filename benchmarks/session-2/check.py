@@ -11,7 +11,7 @@ W = {
     "th": dict(touching=r"ต่อกัน|ติดกัน|พอดี", start=r"start|เริ่ม", end=r"end|จบ|สิ้นสุด", order=r"ก่อน|หลัง|น้อยกว่า|มากกว่า|กลับ(?:ด้าน|หัว)",
                default=r"ค่าเริ่มต้น", comma=r"คอมมา|จุลภาค|ลูกน้ำ", half=r"ครึ่ง", example=r"ตัวอย่าง|เช่น", letters=r"[\u0E00-\u0E7F]", lesson=500,
                error="เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่ม", room="ห้องประชุมใหญ่, ชั้น 3"),
-    "ko": dict(touching=r"붙|연속|맞닿|이어지|연달아|경계", start=r"start|시작", end=r"end|종료|끝", order=r"이전|이후|늦|빠르|빠른|앞|뒤|같거나|반대|역전|작|크|검증|검사",
+    "ko": dict(touching=r"붙|연속|맞닿|이어지|연달아|경계", start=r"start|시작", end=r"end|종료|끝", order=r"이전|이후|전에|늦|빠르|빠른|앞|뒤|같거나|반대|역전|작|크|검증|검사",
                default=r"기본값", comma=r"쉼표|콤마", half=r"절반|반액", example=r"예시|예를|예:|예제", letters=r"[\uAC00-\uD7A3]", lesson=300,
                error="종료 시간은 시작 시간보다 늦어야 합니다", room="대회의실, 3층"),
     "vi": dict(touching=r"sát|liền|kề|liên tiếp|nối tiếp", start=r"start|bắt đầu", end=r"end|kết thúc", order=r"trước|sau|nhỏ hơn|lớn hơn|ngược|bằng",
